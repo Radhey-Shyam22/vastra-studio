@@ -1,0 +1,207 @@
+import type { LanguageCode } from '../utils/tryonLogic';
+
+export interface TranslationCopy {
+  navStudio: string;
+  navWardrobe: string;
+  navGuide: string;
+  navLooks: string;
+  navCta: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  step1Title: string;
+  step1Hint: string;
+  uploadPersonBtn: string;
+  changePhotoBtn: string;
+  removePhotoBtn: string;
+  sampleModelsLabel: string;
+  step2Title: string;
+  tabWardrobe: string;
+  tabCustomGarment: string;
+  searchPlaceholder: string;
+  catAll: string;
+  catJackets: string;
+  catShirts: string;
+  catHoodies: string;
+  catTops: string;
+  uploadGarmentLabel: string;
+  uploadGarmentHint: string;
+  garmentTypeLabel: string;
+  typeUpper: string;
+  typeLower: string;
+  typeDress: string;
+  garmentNoteLabel: string;
+  garmentNotePlaceholder: string;
+  fitOptionsToggle: string;
+  qualityLabel: string;
+  qualityBalanced: string;
+  qualityHigh: string;
+  autoCropLabel: string;
+  tryOnBtn: string;
+  generatingBtn: string;
+  cancelBtn: string;
+  mirrorTitle: string;
+  viewSplit: string;
+  viewSideBySide: string;
+  viewResult: string;
+  downloadBtn: string;
+  beforeLabel: string;
+  afterLabel: string;
+  emptyMirrorTitle: string;
+  emptyMirrorBody: string;
+  loadingStage1: string;
+  loadingStage2: string;
+  loadingStage3: string;
+  retryBtn: string;
+  looksTitle: string;
+  looksEmpty: string;
+  openLookBtn: string;
+  deleteLookBtn: string;
+  guideTitle: string;
+  guide1Title: string;
+  guide1Body: string;
+  guide2Title: string;
+  guide2Body: string;
+  guide3Title: string;
+  guide3Body: string;
+  footerNote: string;
+}
+
+export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
+  en: {
+    navStudio: 'Studio',
+    navWardrobe: 'Wardrobe',
+    navGuide: 'How It Works',
+    navLooks: 'My Looks',
+    navCta: 'Try Outfit',
+    heroTitle: 'Try on any outfit before you wear it.',
+    heroSubtitle:
+      'Upload your photo, choose from our studio wardrobe or upload your own garment, compare before and after, and download completely free.',
+    step1Title: '01. Your Photo',
+    step1Hint: 'Front-facing portrait · Even lighting · JPG, PNG or WebP',
+    uploadPersonBtn: 'Upload Your Photo',
+    changePhotoBtn: 'Change Photo',
+    removePhotoBtn: 'Clear',
+    sampleModelsLabel: 'Or test instantly with a studio portrait',
+    step2Title: '02. Select or Upload Clothing',
+    tabWardrobe: 'Studio Wardrobe',
+    tabCustomGarment: 'Upload Your Garment',
+    searchPlaceholder: 'Search jackets, shirts, hoodies...',
+    catAll: 'All',
+    catJackets: 'Jackets',
+    catShirts: 'Shirts',
+    catHoodies: 'Hoodies',
+    catTops: 'Tops',
+    uploadGarmentLabel: 'Upload Any Garment Photo',
+    uploadGarmentHint: 'Flat-lay or clean front product photo works best',
+    garmentTypeLabel: 'Garment Fit Area',
+    typeUpper: 'Upper Body',
+    typeLower: 'Lower Body',
+    typeDress: 'Full Dress',
+    garmentNoteLabel: 'Optional Outfit Note',
+    garmentNotePlaceholder: 'e.g. Navy linen blazer or floral summer kurta',
+    fitOptionsToggle: 'Fit & Detail Settings',
+    qualityLabel: 'Render Detail',
+    qualityBalanced: 'Balanced (25 steps)',
+    qualityHigh: 'High Detail (35 steps)',
+    autoCropLabel: 'Auto-crop portrait framing',
+    tryOnBtn: 'Try On Outfit Free',
+    generatingBtn: 'Fitting Outfit...',
+    cancelBtn: 'Cancel',
+    mirrorTitle: 'Fitting Mirror',
+    viewSplit: 'Split Slider',
+    viewSideBySide: 'Side by Side',
+    viewResult: 'Result Only',
+    downloadBtn: 'Download Image',
+    beforeLabel: 'Original',
+    afterLabel: 'Try-On',
+    emptyMirrorTitle: 'Ready for your virtual fitting',
+    emptyMirrorBody:
+      'Select your photo and an outfit on the left, then click Try On Outfit Free to preview the new look here.',
+    loadingStage1: 'Uploading images to virtual tailor',
+    loadingStage2: 'Aligning pose and draping garment',
+    loadingStage3: 'Refining fabric folds and lighting',
+    retryBtn: 'Try Again',
+    looksTitle: 'My Saved Looks',
+    looksEmpty: 'Your generated try-on outfits will appear here so you can compare and download them anytime.',
+    openLookBtn: 'Open',
+    deleteLookBtn: 'Remove',
+    guideTitle: 'How to Get the Cleanest Try-On',
+    guide1Title: '01. Clear Front Portrait',
+    guide1Body:
+      'Use a well-lit front-facing photo with arms relaxed so the outfit drapes naturally over your shoulders and waist.',
+    guide2Title: '02. Wardrobe or Custom Garment',
+    guide2Body:
+      'Pick any piece from our studio collection or upload a photo of a shirt, jacket, hoodie, or dress you want to test.',
+    guide3Title: '03. Compare & Download Free',
+    guide3Body:
+      'Drag the before-and-after mirror slider to check the fit and download your new look in PNG or JPG for free.',
+    footerNote: '100% Free Virtual Try-On · Photos are processed transiently and saved only in your browser.',
+  },
+  hi: {
+    navStudio: 'स्टूडियो',
+    navWardrobe: 'कपड़े',
+    navGuide: 'कैसे काम करता है',
+    navLooks: 'मेरी फ़ोटो',
+    navCta: 'कपड़े ट्राई करें',
+    heroTitle: 'पहनने से पहले हर आउटफिट खुद पर ट्राई करें।',
+    heroSubtitle:
+      'अपनी फ़ोटो अपलोड करें, हमारे कलेक्शन से या अपनी पसंद का कोई भी कपड़ा चुनें, बदलाव देखें और बिल्कुल फ्री डाउनलोड करें।',
+    step1Title: '01. आपकी फ़ोटो',
+    step1Hint: 'साफ़ रोशनी वाली सीधी फ़ोटो · JPG, PNG या WebP',
+    uploadPersonBtn: 'अपनी फ़ोटो अपलोड करें',
+    changePhotoBtn: 'फ़ोटो बदलें',
+    removePhotoBtn: 'हटाएँ',
+    sampleModelsLabel: 'या तुरंत टेस्ट करने के लिए सैंपल मॉडल चुनें',
+    step2Title: '02. कपड़ा चुनें या अपलोड करें',
+    tabWardrobe: 'स्टूडियो वॉर्डरोब',
+    tabCustomGarment: 'अपना कपड़ा अपलोड करें',
+    searchPlaceholder: 'जैकेट, शर्ट, हुडी खोजें...',
+    catAll: 'सभी',
+    catJackets: 'जैकेट',
+    catShirts: 'शर्ट',
+    catHoodies: 'हुडी',
+    catTops: 'टॉप्स',
+    uploadGarmentLabel: 'अपने कपड़े की फ़ोटो अपलोड करें',
+    uploadGarmentHint: 'सीधी और साफ़ बैकग्राउंड वाली कपड़े की फ़ोटो सबसे अच्छा रिज़ल्ट देती है',
+    garmentTypeLabel: 'कपड़े का प्रकार',
+    typeUpper: 'ऊपरी कपड़ा (शर्ट/जैकेट)',
+    typeLower: 'निचला कपड़ा (पैंट/स्कर्ट)',
+    typeDress: 'फुल ड्रेस',
+    garmentNoteLabel: 'कपड़े का विवरण (वैकल्पिक)',
+    garmentNotePlaceholder: 'जैसे: नीला लिनन कुर्ता या ब्लैक लेदर जैकेट',
+    fitOptionsToggle: 'फ़िट और क्वालिटी सेटिंग्स',
+    qualityLabel: 'रेंडर क्वालिटी',
+    qualityBalanced: 'संतुलित (25 स्टेप्स)',
+    qualityHigh: 'हाई डिटेल (35 स्टेप्स)',
+    autoCropLabel: 'ऑटो-क्रॉप पोर्ट्रेट फ्रेमिंग',
+    tryOnBtn: 'फ्री में ट्राई करें',
+    generatingBtn: 'कपड़े बदल रहे हैं...',
+    cancelBtn: 'रोकें',
+    mirrorTitle: 'फ़िटिंग मिरर',
+    viewSplit: 'स्प्लिट स्लाइडर',
+    viewSideBySide: 'साथ-साथ देखें',
+    viewResult: 'सिर्फ़ नया लुक',
+    downloadBtn: 'फ़ोटो डाउनलोड करें',
+    beforeLabel: 'पहले',
+    afterLabel: 'नया लुक',
+    emptyMirrorTitle: 'वर्चुअल फ़िटिंग के लिए तैयार',
+    emptyMirrorBody:
+      'बाईं तरफ़ अपनी फ़ोटो और कपड़ा चुनें, फिर नया लुक देखने के लिए "फ्री में ट्राई करें" दबाएँ।',
+    loadingStage1: 'आपकी फ़ोटो तैयार हो रही है',
+    loadingStage2: 'पोज़ और कपड़े की फ़िटिंग हो रही है',
+    loadingStage3: 'रंग और फ़ाइनल टच दिया जा रहा है',
+    retryBtn: 'फिर से कोशिश करें',
+    looksTitle: 'मेरे सेव किए गए लुक्स',
+    looksEmpty: 'ट्राई किए गए सभी कपड़े यहाँ सेव होंगे ताकि आप उन्हें कभी भी देख और डाउनलोड कर सकें।',
+    openLookBtn: 'खोलें',
+    deleteLookBtn: 'हटाएँ',
+    guideTitle: 'बेहतरीन रिज़ल्ट के लिए टिप्स',
+    guide1Title: '01. साफ़ और सीधी फ़ोटो',
+    guide1Body: 'ऐसी फ़ोटो चुनें जिसमें चेहरा और कंधे साफ़ दिखें और रोशनी अच्छी हो।',
+    guide2Title: '02. वॉर्डरोब या खुद का कपड़ा',
+    guide2Body: 'दिए गए कपड़ों में से चुनें या अपनी पसंद की शर्ट, जैकेट, कुर्ता या ड्रेस अपलोड करें।',
+    guide3Title: '03. तुलना करें और डाउनलोड करें',
+    guide3Body: 'स्लाइडर से पहले और बाद का फ़र्क देखें और अपनी फ़ोटो PNG या JPG में मुफ्त डाउनलोड करें।',
+    footerNote: '100% फ्री वर्चुअल ट्राई-ऑन · आपकी फ़ोटो हमारे सर्वर पर सेव नहीं होती है।',
+  },
+};

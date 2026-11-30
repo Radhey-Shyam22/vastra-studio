@@ -1,0 +1,6 @@
+{
+  "name": "Vastra Studio — Free Virtual Try-On",
+  "description": "Upload your photo, choose from curated outfits or upload any clothing item, try it on virtually for free, compare before and after, and download your look.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

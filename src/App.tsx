@@ -1,0 +1,501 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Shirt } from 'lucide-react';
+import { CURATED_WARDROBE, SAMPLE_MODELS } from './data/wardrobe';
+import { TRANSLATIONS } from './data/translations';
+import {
+  validateTryOnInput,
+  type GarmentItem,
+  type LanguageCode,
+  type TryOnGarmentType,
+} from './utils/tryonLogic';
+import { PersonUploader } from './components/PersonUploader';
+import { GarmentSelector } from './components/GarmentSelector';
+import { FittingMirror } from './components/FittingMirror';
+import { SavedLooksStrip, type SavedLook } from './components/SavedLooksStrip';
+
+const SAVED_LOOKS_STORAGE_KEY = 'vastra_studio_looks_v1';
+
+function loadSavedLooks(): SavedLook[] {
+  try {
+    const raw = localStorage.getItem(SAVED_LOOKS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedLooks(looks: SavedLook[]) {
+  try {
+    localStorage.setItem(SAVED_LOOKS_STORAGE_KEY, JSON.stringify(looks.slice(0, 6)));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export default function App() {
+  const [language, setLanguage] = useState<LanguageCode>('en');
+  const copy = TRANSLATIONS[language];
+
+  // Person selection state (defaults to first sample studio portrait so user can test in 1 click)
+  const [personImage, setPersonImage] = useState<string | null>(SAMPLE_MODELS[0].imageUrl);
+  const [personLabel, setPersonLabel] = useState<string>(SAMPLE_MODELS[0].label);
+
+  // Garment selection state
+  const [garmentMode, setGarmentMode] = useState<'wardrobe' | 'custom'>('wardrobe');
+  const [selectedGarment, setSelectedGarment] = useState<GarmentItem | null>(CURATED_WARDROBE[0]);
+  const [customGarmentImage, setCustomGarmentImage] = useState<string | null>(null);
+  const [customGarmentName, setCustomGarmentName] = useState<string>('Custom Garment');
+  const [customGarmentType, setCustomGarmentType] = useState<TryOnGarmentType>('upper_body');
+  const [customGarmentNote, setCustomGarmentNote] = useState<string>('');
+
+  // Fit settings disclosure
+  const [showAdvancedFit, setShowAdvancedFit] = useState(false);
+  const [steps, setSteps] = useState<number>(25);
+  const [autoCrop, setAutoCrop] = useState<boolean>(false);
+
+  // Generation state
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [resultImage, setResultImage] = useState<string | null>(null);
+  const [engineUsed, setEngineUsed] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [savedLooks, setSavedLooks] = useState<SavedLook[]>(() => loadSavedLooks());
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const studioRef = useRef<HTMLDivElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isGenerating) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isGenerating]);
+
+  const activeGarmentImage =
+    garmentMode === 'wardrobe' ? selectedGarment?.imageUrl ?? null : customGarmentImage;
+
+  const activeGarmentLabel =
+    garmentMode === 'wardrobe'
+      ? selectedGarment
+        ? language === 'hi'
+          ? selectedGarment.nameHi
+          : selectedGarment.name
+        : 'Outfit'
+      : customGarmentNote.trim() || customGarmentName;
+
+  const activeGarmentDescription =
+    garmentMode === 'wardrobe'
+      ? selectedGarment?.description ?? ''
+      : customGarmentNote.trim();
+
+  const activeGarmentType: TryOnGarmentType =
+    garmentMode === 'wardrobe' ? selectedGarment?.garmentType ?? 'upper_body' : customGarmentType;
+
+  const handleGenerateTryOn = async () => {
+    const validation = validateTryOnInput({
+      personImage,
+      garmentImage: activeGarmentImage,
+    });
+    if (!validation.valid) {
+      setErrorMessage(
+        language === 'hi'
+          ? validation.errorHi || validation.errorEn || 'Invalid input'
+          : validation.errorEn || 'Invalid input',
+      );
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setErrorMessage(null);
+    setIsGenerating(true);
+
+    if (window.innerWidth < 1024) {
+      mirrorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    try {
+      const response = await fetch('/api/tryon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          personImage,
+          garmentImage: activeGarmentImage,
+          garmentDescription: activeGarmentDescription,
+          garmentType: activeGarmentType,
+          steps,
+          autoCrop,
+          seed: 42,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        imageUrl?: string;
+        engine?: string;
+        error?: string;
+        code?: string;
+      };
+
+      if (!response.ok || !payload.imageUrl) {
+        if (payload.code === 'HF_QUOTA_BUSY') {
+          setErrorMessage(
+            language === 'hi'
+              ? 'फ्री Hugging Face GPU सर्वर अभी व्यस्त है। कृपया थोड़ी देर में फिर प्रयास करें या अपनी Settings > Secrets में एक फ्री HF_TOKEN जोड़ें।'
+              : 'Free Hugging Face ZeroGPU servers are temporarily busy. Please try again shortly, or add a free HF_TOKEN in Settings > Secrets for dedicated free quota.',
+          );
+        } else {
+          setErrorMessage(payload.error || 'Could not generate virtual try-on.');
+        }
+        return;
+      }
+
+      setResultImage(payload.imageUrl);
+      setEngineUsed(payload.engine || 'Virtual Try-On');
+
+      if (personImage && activeGarmentImage) {
+        const newLook: SavedLook = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          createdAt: Date.now(),
+          personImage,
+          personLabel,
+          garmentImage: activeGarmentImage,
+          garmentLabel: activeGarmentLabel,
+          resultImage: payload.imageUrl,
+          engineUsed: payload.engine || 'Virtual Try-On',
+        };
+        setSavedLooks((prev) => {
+          const updated = [newLook, ...prev].slice(0, 6);
+          persistSavedLooks(updated);
+          return updated;
+        });
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      setErrorMessage(
+        language === 'hi'
+          ? 'सर्वर से कनेक्शन टूट गया। कृपया फिर से कोशिश करें।'
+          : 'Network error while generating your outfit. Please try again.',
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleCancel = () => {
+    abortControllerRef.current?.abort();
+    setIsGenerating(false);
+  };
+
+  const handleOpenSavedLook = (look: SavedLook) => {
+    setPersonImage(look.personImage);
+    setPersonLabel(look.personLabel);
+    setResultImage(look.resultImage);
+    setEngineUsed(look.engineUsed);
+    setErrorMessage(null);
+    studioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleDeleteSavedLook = (id: string) => {
+    setSavedLooks((prev) => {
+      const updated = prev.filter((item) => item.id !== id);
+      persistSavedLooks(updated);
+      return updated;
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] text-[#111315] flex flex-col">
+      {/* Strict 3-Zone Top Navigation Bar */}
+      <header className="bg-white border-b border-[#E2E5E9]">
+        <div className="max-w-[1240px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
+          <a
+            href="#studio-section"
+            className="font-display text-xl font-semibold tracking-tight text-[#111315] whitespace-nowrap shrink-0"
+          >
+            Vastra Studio
+          </a>
+
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#525866]"
+          >
+            <a
+              href="#studio-section"
+              className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0"
+            >
+              {copy.navStudio}
+            </a>
+            <a
+              href="#wardrobe-section"
+              className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0"
+            >
+              {copy.navWardrobe}
+            </a>
+            <a
+              href="#guide-section"
+              className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0"
+            >
+              {copy.navGuide}
+            </a>
+            <a
+              href="#looks-section"
+              className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0"
+            >
+              {copy.navLooks}
+            </a>
+          </nav>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => studioRef.current?.scrollIntoView({ behavior: 'smooth' })}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#111315] rounded-lg hover:bg-[#272A2E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {copy.navCta}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-[1240px] w-full mx-auto px-5 sm:px-8 py-8 sm:py-10">
+        {/* Studio Header & Language Toolbar */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+          <div className="max-w-2xl">
+            <h1
+              className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#111315] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {copy.heroTitle}
+            </h1>
+            <p className="mt-3 text-sm sm:text-base text-[#525866] leading-relaxed">
+              {copy.heroSubtitle}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 p-1 bg-white border border-[#E2E5E9] rounded-lg self-start shrink-0">
+            <button
+              type="button"
+              onClick={() => setLanguage('en')}
+              aria-pressed={language === 'en'}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                language === 'en'
+                  ? 'bg-[#111315] text-white'
+                  : 'text-[#525866] hover:text-[#111315]'
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => setLanguage('hi')}
+              aria-pressed={language === 'hi'}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                language === 'hi'
+                  ? 'bg-[#111315] text-white'
+                  : 'text-[#525866] hover:text-[#111315]'
+              }`}
+            >
+              हिंदी
+            </button>
+          </div>
+        </div>
+
+        {/* Main 2-Column Fitting Studio */}
+        <div
+          id="studio-section"
+          ref={studioRef}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+        >
+          {/* Left Column: Upload & Garment Controls */}
+          <div className="lg:col-span-5 space-y-5">
+            <PersonUploader
+              personImage={personImage}
+              personLabel={personLabel}
+              sampleModels={SAMPLE_MODELS}
+              language={language}
+              copy={copy}
+              onSelectPerson={(url, label) => {
+                setPersonImage(url);
+                setPersonLabel(label);
+                setErrorMessage(null);
+              }}
+              onClearPerson={() => {
+                setPersonImage(null);
+                setPersonLabel('');
+              }}
+              onUploadError={(msg) => setErrorMessage(msg)}
+            />
+
+            <GarmentSelector
+              wardrobe={CURATED_WARDROBE}
+              mode={garmentMode}
+              selectedGarmentId={selectedGarment?.id ?? null}
+              customGarmentImage={customGarmentImage}
+              customGarmentName={customGarmentName}
+              garmentType={customGarmentType}
+              garmentNote={customGarmentNote}
+              language={language}
+              copy={copy}
+              onModeChange={(nextMode) => setGarmentMode(nextMode)}
+              onSelectWardrobeItem={(item) => {
+                setSelectedGarment(item);
+                setErrorMessage(null);
+              }}
+              onCustomGarmentUpload={(url, name) => {
+                setCustomGarmentImage(url);
+                setCustomGarmentName(name);
+                setErrorMessage(null);
+              }}
+              onClearCustomGarment={() => {
+                setCustomGarmentImage(null);
+                setCustomGarmentName('Custom Garment');
+              }}
+              onGarmentTypeChange={(t) => setCustomGarmentType(t)}
+              onGarmentNoteChange={(n) => setCustomGarmentNote(n)}
+              onUploadError={(msg) => setErrorMessage(msg)}
+            />
+
+            {/* Collapsible Fit Settings & Primary CTA */}
+            <div className="bg-white border border-[#E2E5E9] rounded-xl p-5">
+              <button
+                type="button"
+                aria-expanded={showAdvancedFit}
+                onClick={() => setShowAdvancedFit((prev) => !prev)}
+                className="w-full flex items-center justify-between text-xs font-semibold text-[#525866] hover:text-[#111315] transition-colors cursor-pointer"
+              >
+                <span>{copy.fitOptionsToggle}</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${showAdvancedFit ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showAdvancedFit && (
+                <div className="mt-4 pt-4 border-t border-[#ECEEF1] space-y-4">
+                  <div>
+                    <span className="block text-xs font-semibold text-[#111315] mb-2">
+                      {copy.qualityLabel}
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSteps(25)}
+                        aria-pressed={steps === 25}
+                        className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                          steps === 25
+                            ? 'bg-[#111315] text-white border-[#111315]'
+                            : 'bg-[#F8F9FA] text-[#525866] border-[#E2E5E9]'
+                        }`}
+                      >
+                        {copy.qualityBalanced}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSteps(35)}
+                        aria-pressed={steps === 35}
+                        className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                          steps === 35
+                            ? 'bg-[#111315] text-white border-[#111315]'
+                            : 'bg-[#F8F9FA] text-[#525866] border-[#E2E5E9]'
+                        }`}
+                      >
+                        {copy.qualityHigh}
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2.5 text-xs font-medium text-[#111315] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoCrop}
+                      onChange={(e) => setAutoCrop(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#CFD5DD] accent-[#111315]"
+                    />
+                    {copy.autoCropLabel}
+                  </label>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleGenerateTryOn()}
+                disabled={isGenerating}
+                className="mt-4 w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold text-white bg-[#111315] rounded-lg hover:bg-[#272A2E] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <Shirt className="w-4 h-4" aria-hidden="true" />
+                {isGenerating ? copy.generatingBtn : copy.tryOnBtn}
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column: Live Fitting Mirror */}
+          <div ref={mirrorRef} className="lg:col-span-7 lg:sticky lg:top-6">
+            <FittingMirror
+              personImage={personImage}
+              personLabel={personLabel}
+              garmentImage={activeGarmentImage}
+              garmentLabel={activeGarmentLabel}
+              resultImage={resultImage}
+              engineUsed={engineUsed}
+              isGenerating={isGenerating}
+              elapsedSeconds={elapsedSeconds}
+              errorMessage={errorMessage}
+              language={language}
+              copy={copy}
+              onRetry={() => void handleGenerateTryOn()}
+              onCancel={handleCancel}
+            />
+          </div>
+        </div>
+
+        {/* Saved Looks Strip */}
+        <SavedLooksStrip
+          looks={savedLooks}
+          copy={copy}
+          onOpenLook={handleOpenSavedLook}
+          onDeleteLook={handleDeleteSavedLook}
+        />
+
+        {/* How It Works Editorial Section */}
+        <section id="guide-section" aria-labelledby="guide-heading" className="pt-14 pb-6">
+          <h2 id="guide-heading" className="text-2xl font-semibold tracking-tight text-[#111315] mb-6">
+            {copy.guideTitle}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white border border-[#E2E5E9] rounded-xl p-5">
+              <h3 className="text-base font-semibold text-[#111315] mb-2">{copy.guide1Title}</h3>
+              <p className="text-sm text-[#525866] leading-relaxed">{copy.guide1Body}</p>
+            </div>
+            <div className="bg-white border border-[#E2E5E9] rounded-xl p-5">
+              <h3 className="text-base font-semibold text-[#111315] mb-2">{copy.guide2Title}</h3>
+              <p className="text-sm text-[#525866] leading-relaxed">{copy.guide2Body}</p>
+            </div>
+            <div className="bg-white border border-[#E2E5E9] rounded-xl p-5">
+              <h3 className="text-base font-semibold text-[#111315] mb-2">{copy.guide3Title}</h3>
+              <p className="text-sm text-[#525866] leading-relaxed">{copy.guide3Body}</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-[#E2E5E9] bg-white mt-10">
+        <div className="max-w-[1240px] mx-auto px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#525866]">
+          <span className="font-display text-sm font-semibold text-[#111315]">Vastra Studio</span>
+          <p className="text-center sm:text-right">{copy.footerNote}</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

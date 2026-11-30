@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildTryOnDownloadFilename,
+  clampSliderPercent,
+  computeComparePercent,
+  filterGarments,
+  parseDataUrl,
+  validateTryOnInput,
+  type GarmentItem,
+} from './tryonLogic';
+
+const SAMPLE_GARMENTS: GarmentItem[] = [
+  {
+    id: 'denim',
+    name: 'Selvedge Denim Jacket',
+    nameHi: 'डेनिम जैकेट',
+    category: 'jackets',
+    garmentType: 'upper_body',
+    fabric: '100% Cotton',
+    color: 'Indigo',
+    imageUrl: '/src/assets/images/garment_denim.jpg',
+    description: 'Indigo denim trucker jacket',
+  },
+  {
+    id: 'linen',
+    name: 'Mandarin Linen Shirt',
+    nameHi: 'लिनन शर्ट',
+    category: 'shirts',
+    garmentType: 'upper_body',
+    fabric: 'Pure Linen',
+    color: 'Sand',
+    imageUrl: '/src/assets/images/garment_linen.jpg',
+    description: 'Sand beige linen shirt',
+  },
+];
+
+test('parseDataUrl extracts mimeType, base64, and byteLength', () => {
+  const sample = 'data:image/png;base64,SGVsbG8=';
+  const parsed = parseDataUrl(sample);
+  assert.deepEqual(parsed, {
+    mimeType: 'image/png',
+    base64: 'SGVsbG8=',
+    byteLength: 5,
+  });
+  assert.equal(parseDataUrl('not-a-data-url'), null);
+});
+
+test('validateTryOnInput rejects missing person or garment image', () => {
+  const missingPerson = validateTryOnInput({
+    personImage: '',
+    garmentImage: '/src/assets/images/garment.jpg',
+  });
+  assert.equal(missingPerson.valid, false);
+  assert.ok(missingPerson.errorEn);
+
+  const missingGarment = validateTryOnInput({
+    personImage: '/src/assets/images/person.jpg',
+    garmentImage: null,
+  });
+  assert.equal(missingGarment.valid, false);
+  assert.ok(missingGarment.errorHi);
+});
+
+test('validateTryOnInput rejects unsupported MIME types and accepts valid data URLs', () => {
+  const badMime = validateTryOnInput({
+    personImage: 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=',
+    garmentImage: '/src/assets/images/garment.jpg',
+  });
+  assert.equal(badMime.valid, false);
+
+  const valid = validateTryOnInput({
+    personImage: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+    garmentImage: '/src/assets/images/garment.jpg',
+  });
+  assert.equal(valid.valid, true);
+});
+
+test('filterGarments filters by category and search query', () => {
+  assert.equal(filterGarments(SAMPLE_GARMENTS, 'all', '').length, 2);
+  assert.equal(filterGarments(SAMPLE_GARMENTS, 'jackets', '').length, 1);
+  assert.equal(filterGarments(SAMPLE_GARMENTS, 'all', 'linen').length, 1);
+  assert.equal(filterGarments(SAMPLE_GARMENTS, 'jackets', 'linen').length, 0);
+});
+
+test('clampSliderPercent and computeComparePercent stay within bounds', () => {
+  assert.equal(clampSliderPercent(-10), 2);
+  assert.equal(clampSliderPercent(120), 98);
+  assert.equal(computeComparePercent(150, 100, 200), 25);
+  assert.equal(computeComparePercent(150, 100, 0), 50);
+});
+
+test('buildTryOnDownloadFilename produces clean slugified filenames', () => {
+  assert.equal(
+    buildTryOnDownloadFilename('Selvedge Denim Jacket!', 1700000000000, 'png'),
+    'vastra-tryon-selvedge-denim-jacket-1700000000000.png',
+  );
+});
