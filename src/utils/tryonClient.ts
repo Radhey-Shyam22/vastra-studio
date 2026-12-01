@@ -5,6 +5,7 @@ import {
   shouldFallbackToDirectBrowser,
   type TryOnGarmentType,
 } from './tryonLogic';
+import { buildBrowser3dGlb } from './browser3dBuilder';
 
 export interface TryOnRequestPayload {
   personImage: string;
@@ -343,7 +344,34 @@ async function runDirectBrowserTo3D(
     };
   };
 
-  for (const run of [tryTrellis, tryTripoSg, tryHunyuanShape]) {
+  const tryInstantMesh = async (): Promise<To3DResponsePayload> => {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const client = await Client.connect('TencentARC/InstantMesh');
+    const prep = await client.predict('/preprocess', {
+      input_image: imageBlob,
+      do_remove_background: true,
+    });
+    const prepArr = Array.isArray(prep.data) ? prep.data : [];
+    const prepared = prepArr[0] || imageBlob;
+
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    await client.predict('/generate_mvs', {
+      input_image: prepared,
+      sample_steps: 50,
+      sample_seed: seed,
+    });
+
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const result = await client.predict('/make3d', {});
+    const glbUrl = extractGlbUrlFromGradioArray(Array.isArray(result.data) ? result.data : []);
+    if (!glbUrl) throw new Error('InstantMesh returned an empty 3D model.');
+    return {
+      glbDataUrl: await fetchGlbAsObjectUrl(glbUrl, signal),
+      engine: 'InstantMesh 3D (Direct Free HF Space)',
+    };
+  };
+
+  for (const run of [tryTrellis, tryInstantMesh, tryTripoSg, tryHunyuanShape]) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     try {
       return await run();
@@ -427,7 +455,18 @@ export async function runImageTo3dRequest(
   }
 
   if (shouldUseBrowserDirect) {
-    return await runDirectBrowserTo3D(payload, signal);
+    try {
+      return await runDirectBrowserTo3D(payload, signal);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      // Seamless zero-quota fallback: sculpt a closed volumetric 3D .glb directly in browser
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      return await buildBrowser3dGlb(payload.image);
+    }
   }
 
   throw new TryOnClientError(serverErrorMessage, serverErrorCode);

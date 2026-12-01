@@ -12,6 +12,10 @@ import {
   validateTryOnInput,
   type GarmentItem,
 } from './tryonLogic';
+import {
+  computeForegroundSilhouette,
+  computeSculptDepth,
+} from './browser3dLogic';
 
 const SAMPLE_GARMENTS: GarmentItem[] = [
   {
@@ -139,6 +143,64 @@ test('extractGlbUrlFromGradioArray prefers textured final GLB output', () => {
     'https://example.hf.space/file=/tmp/mesh_textured.glb',
   );
   assert.equal(extractGlbUrlFromGradioArray([]), null);
+});
+
+test('computeForegroundSilhouette isolates centered subject against two-tone studio wall, floor, and spotlight', () => {
+  const w = 36;
+  const h = 48;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const inUpper = y >= 6 && y <= 20 && x >= 11 && x <= 24;
+      const inLower = y > 20 && y <= 42 && x >= 12 && x <= 23;
+      if (inUpper) {
+        // White t-shirt
+        rgba[idx] = 247;
+        rgba[idx + 1] = 248;
+        rgba[idx + 2] = 250;
+      } else if (inLower) {
+        // Dark indigo jeans
+        rgba[idx] = 28;
+        rgba[idx + 1] = 56;
+        rgba[idx + 2] = 105;
+      } else if (y === 34) {
+        // Thin dark horizontal paper-roll shadow crease across studio backdrop
+        rgba[idx] = 122;
+        rgba[idx + 1] = 124;
+        rgba[idx + 2] = 127;
+      } else if (y > 34) {
+        // Darker gray studio floor
+        rgba[idx] = 178;
+        rgba[idx + 1] = 180;
+        rgba[idx + 2] = 183;
+      } else {
+        // Studio wall with subtle radial spotlight brightening around center
+        const distCenter = Math.hypot(x - 18, y - 15);
+        const shade = Math.round(202 + Math.max(0, 28 - distCenter * 2));
+        rgba[idx] = shade;
+        rgba[idx + 1] = shade + 1;
+        rgba[idx + 2] = shade + 3;
+      }
+      rgba[idx + 3] = 255;
+    }
+  }
+  const res = computeForegroundSilhouette(rgba, w, h);
+  assert.equal(res.mask[0], 0);
+  assert.equal(res.mask[34 * w + 4], 0); // horizon crease stripped
+  assert.equal(res.mask[40 * w + 4], 0); // floor stripped
+  assert.equal(res.mask[14 * w + 7], 0); // radial halo outside shirt stripped
+  assert.equal(res.mask[14 * w + 18], 1); // white t-shirt preserved
+  assert.equal(res.mask[30 * w + 18], 1); // jeans preserved
+  assert.ok(res.minX >= 10 && res.maxX <= 25);
+  assert.ok(res.maxDist > 2);
+});
+
+test('computeSculptDepth tapers to zero at edges and peaks smoothly in center', () => {
+  assert.equal(computeSculptDepth(0, 0.4, 0.5), 0);
+  const edgeDepth = computeSculptDepth(0.15, 0.4, 0.5);
+  const centerDepth = computeSculptDepth(1.0, 0.4, 0.5);
+  assert.ok(centerDepth > edgeDepth && edgeDepth > 0);
 });
 
 
