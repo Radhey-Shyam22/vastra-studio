@@ -5,7 +5,9 @@ import {
   clampSliderPercent,
   computeComparePercent,
   filterGarments,
+  isQuotaMessage,
   parseDataUrl,
+  shouldFallbackToDirectBrowser,
   validateTryOnInput,
   type GarmentItem,
 } from './tryonLogic';
@@ -96,3 +98,32 @@ test('buildTryOnDownloadFilename produces clean slugified filenames', () => {
     'vastra-tryon-selvedge-denim-jacket-1700000000000.png',
   );
 });
+
+test('shouldFallbackToDirectBrowser triggers on Vercel 404, 504, or non-JSON responses', () => {
+  assert.equal(
+    shouldFallbackToDirectBrowser({ status: 404, contentType: 'text/plain' }),
+    true,
+  );
+  assert.equal(
+    shouldFallbackToDirectBrowser({ status: 504, contentType: 'text/html' }),
+    true,
+  );
+  assert.equal(
+    shouldFallbackToDirectBrowser({ status: 200, contentType: 'text/html' }),
+    true,
+  );
+  assert.equal(
+    shouldFallbackToDirectBrowser({
+      status: 400,
+      contentType: 'application/json',
+      errorCode: 'BAD_REQUEST',
+    }),
+    false,
+  );
+});
+
+test('isQuotaMessage detects ZeroGPU and rate limit responses', () => {
+  assert.equal(isQuotaMessage('You have exceeded your ZeroGPU quota'), true);
+  assert.equal(isQuotaMessage('Invalid image dimensions'), false);
+});
+

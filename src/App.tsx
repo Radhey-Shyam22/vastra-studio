@@ -12,6 +12,7 @@ import { PersonUploader } from './components/PersonUploader';
 import { GarmentSelector } from './components/GarmentSelector';
 import { FittingMirror } from './components/FittingMirror';
 import { SavedLooksStrip, type SavedLook } from './components/SavedLooksStrip';
+import { runTryOnRequest, TryOnClientError } from './utils/tryonClient';
 
 const SAVED_LOOKS_STORAGE_KEY = 'vastra_studio_looks_v1';
 
@@ -124,40 +125,18 @@ export default function App() {
     }
 
     try {
-      const response = await fetch('/api/tryon', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          personImage,
-          garmentImage: activeGarmentImage,
+      const payload = await runTryOnRequest(
+        {
+          personImage: personImage!,
+          garmentImage: activeGarmentImage!,
           garmentDescription: activeGarmentDescription,
           garmentType: activeGarmentType,
           steps,
           autoCrop,
           seed: 42,
-        }),
-      });
-
-      const payload = (await response.json()) as {
-        imageUrl?: string;
-        engine?: string;
-        error?: string;
-        code?: string;
-      };
-
-      if (!response.ok || !payload.imageUrl) {
-        if (payload.code === 'HF_QUOTA_BUSY') {
-          setErrorMessage(
-            language === 'hi'
-              ? 'फ्री Hugging Face GPU सर्वर अभी व्यस्त है। कृपया थोड़ी देर में फिर प्रयास करें या अपनी Settings > Secrets में एक फ्री HF_TOKEN जोड़ें।'
-              : 'Free Hugging Face ZeroGPU servers are temporarily busy. Please try again shortly, or add a free HF_TOKEN in Settings > Secrets for dedicated free quota.',
-          );
-        } else {
-          setErrorMessage(payload.error || 'Could not generate virtual try-on.');
-        }
-        return;
-      }
+        },
+        controller.signal,
+      );
 
       setResultImage(payload.imageUrl);
       setEngineUsed(payload.engine || 'Virtual Try-On');
@@ -183,11 +162,21 @@ export default function App() {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
-      setErrorMessage(
-        language === 'hi'
-          ? 'सर्वर से कनेक्शन टूट गया। कृपया फिर से कोशिश करें।'
-          : 'Network error while generating your outfit. Please try again.',
-      );
+      if (err instanceof TryOnClientError && err.code === 'HF_QUOTA_BUSY') {
+        setErrorMessage(
+          language === 'hi'
+            ? 'फ्री Hugging Face GPU सर्वर अभी व्यस्त है। कृपया थोड़ी देर में फिर प्रयास करें।'
+            : 'Free Hugging Face ZeroGPU servers are temporarily busy. Please try again in a minute.',
+        );
+      } else if (err instanceof Error && err.message) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(
+          language === 'hi'
+            ? 'सर्वर से कनेक्शन टूट गया। कृपया फिर से कोशिश करें।'
+            : 'Network error while generating your outfit. Please try again.',
+        );
+      }
     } finally {
       setIsGenerating(false);
     }

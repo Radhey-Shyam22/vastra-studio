@@ -1,6 +1,6 @@
 export async function fileToResizedDataUrl(
   file: File,
-  maxDimension = 1280,
+  maxDimension = 1024,
 ): Promise<string> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -26,7 +26,7 @@ export async function fileToResizedDataUrl(
       const scale = Math.min(1, maxDimension / Math.max(naturalWidth, naturalHeight));
       const targetW = Math.round(naturalWidth * scale);
       const targetH = Math.round(naturalHeight * scale);
-      if (scale === 1 && file.size <= 1.5 * 1024 * 1024) {
+      if (scale === 1 && file.type === 'image/jpeg' && file.size <= 500 * 1024) {
         resolve(rawDataUrl);
         return;
       }
@@ -38,8 +38,10 @@ export async function fileToResizedDataUrl(
         resolve(rawDataUrl);
         return;
       }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetW, targetH);
       ctx.drawImage(img, 0, 0, targetW, targetH);
-      resolve(canvas.toDataURL('image/jpeg', 0.92));
+      resolve(canvas.toDataURL('image/jpeg', 0.9));
     };
     img.onerror = () => resolve(rawDataUrl);
     img.src = rawDataUrl;

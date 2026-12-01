@@ -170,3 +170,42 @@ export function buildTryOnDownloadFilename(
   const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'png';
   return `vastra-tryon-${slug}-${timestampMs}.${safeExt}`;
 }
+
+export function shouldFallbackToDirectBrowser(params: {
+  status: number;
+  contentType: string | null;
+  errorCode?: string;
+}): boolean {
+  const { status, contentType, errorCode } = params;
+  if (
+    status === 404 ||
+    status === 405 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  ) {
+    return true;
+  }
+  if (!contentType || !contentType.toLowerCase().includes('application/json')) {
+    return true;
+  }
+  if (errorCode === 'HF_QUOTA_BUSY' || errorCode === 'UPSTREAM_ERROR') {
+    return true;
+  }
+  return false;
+}
+
+export function isQuotaMessage(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('quota') ||
+    lower.includes('zerogpu') ||
+    lower.includes('queue') ||
+    lower.includes('rate limit') ||
+    lower.includes('429') ||
+    lower.includes('503')
+  );
+}
+
