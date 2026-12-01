@@ -43,7 +43,10 @@ export interface TranslationCopy {
   viewSplit: string;
   viewSideBySide: string;
   viewResult: string;
+  view3dBtn: string;
+  view3dTab: string;
   downloadBtn: string;
+  downloadGlbBtn: string;
   beforeLabel: string;
   afterLabel: string;
   emptyMirrorTitle: string;
@@ -51,6 +54,14 @@ export interface TranslationCopy {
   loadingStage1: string;
   loadingStage2: string;
   loadingStage3: string;
+  loading3dTitle: string;
+  loading3dHint: string;
+  frontViewBtn: string;
+  sideViewBtn: string;
+  backViewBtn: string;
+  autoRotateBtn: string;
+  resetViewBtn: string;
+  drag3dHint: string;
   retryBtn: string;
   looksTitle: string;
   looksEmpty: string;
@@ -111,7 +122,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     viewSplit: 'Split Slider',
     viewSideBySide: 'Side by Side',
     viewResult: 'Result Only',
+    view3dBtn: 'View in 3D (360°)',
+    view3dTab: '3D (360°)',
     downloadBtn: 'Download Image',
+    downloadGlbBtn: 'Download .GLB',
     beforeLabel: 'Original',
     afterLabel: 'Try-On',
     emptyMirrorTitle: 'Ready for your virtual fitting',
@@ -120,6 +134,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     loadingStage1: 'Uploading images to virtual tailor',
     loadingStage2: 'Aligning pose and draping garment',
     loadingStage3: 'Refining fabric folds and lighting',
+    loading3dTitle: 'Building interactive 3D model',
+    loading3dHint: 'Reconstructing 360° mesh and fabric texture (30–60s)',
+    frontViewBtn: 'Front',
+    sideViewBtn: 'Side',
+    backViewBtn: 'Back',
+    autoRotateBtn: 'Auto-Rotate',
+    resetViewBtn: 'Reset',
+    drag3dHint: 'Drag to orbit 360° · Scroll to zoom',
     retryBtn: 'Try Again',
     looksTitle: 'My Saved Looks',
     looksEmpty: 'Your generated try-on outfits will appear here so you can compare and download them anytime.',
@@ -181,7 +203,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     viewSplit: 'स्प्लिट स्लाइडर',
     viewSideBySide: 'साथ-साथ देखें',
     viewResult: 'सिर्फ़ नया लुक',
+    view3dBtn: 'View in 3D (360°)',
+    view3dTab: '3D (360°)',
     downloadBtn: 'फ़ोटो डाउनलोड करें',
+    downloadGlbBtn: '.GLB डाउनलोड करें',
     beforeLabel: 'पहले',
     afterLabel: 'नया लुक',
     emptyMirrorTitle: 'वर्चुअल फ़िटिंग के लिए तैयार',
@@ -190,6 +215,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     loadingStage1: 'आपकी फ़ोटो तैयार हो रही है',
     loadingStage2: 'पोज़ और कपड़े की फ़िटिंग हो रही है',
     loadingStage3: 'रंग और फ़ाइनल टच दिया जा रहा है',
+    loading3dTitle: 'इंटरैक्टिव 3D मॉडल बन रहा है',
+    loading3dHint: '360° मेश और टेक्सचर तैयार हो रहा है (30–60 सेकंड)',
+    frontViewBtn: 'सामने',
+    sideViewBtn: 'साइड',
+    backViewBtn: 'पीछे',
+    autoRotateBtn: 'ऑटो-घुमाएँ',
+    resetViewBtn: 'रीसेट',
+    drag3dHint: '360° घुमाने के लिए ड्रैग करें · ज़ूम के लिए स्क्रॉल करें',
     retryBtn: 'फिर से कोशिश करें',
     looksTitle: 'मेरे सेव किए गए लुक्स',
     looksEmpty: 'ट्राई किए गए सभी कपड़े यहाँ सेव होंगे ताकि आप उन्हें कभी भी देख और डाउनलोड कर सकें।',

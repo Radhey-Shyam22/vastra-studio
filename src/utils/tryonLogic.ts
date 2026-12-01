@@ -209,3 +209,26 @@ export function isQuotaMessage(message: string): boolean {
   );
 }
 
+export function extractGlbUrlFromGradioArray(dataArr: unknown[]): string | null {
+  if (!Array.isArray(dataArr)) return null;
+  const urls: string[] = [];
+  for (const item of dataArr) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const url = typeof obj.url === 'string' ? obj.url : '';
+    const origName = typeof obj.orig_name === 'string' ? obj.orig_name : '';
+    const filePath = typeof obj.path === 'string' ? obj.path : '';
+    if (
+      url.startsWith('http') &&
+      (url.toLowerCase().includes('.glb') ||
+        origName.toLowerCase().endsWith('.glb') ||
+        filePath.toLowerCase().endsWith('.glb'))
+    ) {
+      urls.push(url);
+    }
+  }
+  // Prefer textured / final GLB output when multiple GLB files are returned (e.g. Hunyuan3D-2.1 [1] vs [0])
+  return urls.length > 0 ? urls[urls.length - 1] : null;
+}
+
+

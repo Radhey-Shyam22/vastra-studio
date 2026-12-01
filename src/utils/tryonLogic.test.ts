@@ -4,6 +4,7 @@ import {
   buildTryOnDownloadFilename,
   clampSliderPercent,
   computeComparePercent,
+  extractGlbUrlFromGradioArray,
   filterGarments,
   isQuotaMessage,
   parseDataUrl,
@@ -126,4 +127,18 @@ test('isQuotaMessage detects ZeroGPU and rate limit responses', () => {
   assert.equal(isQuotaMessage('You have exceeded your ZeroGPU quota'), true);
   assert.equal(isQuotaMessage('Invalid image dimensions'), false);
 });
+
+test('extractGlbUrlFromGradioArray prefers textured final GLB output', () => {
+  const arr = [
+    { url: 'https://example.hf.space/file=/tmp/mesh_white.glb', orig_name: 'mesh_white.glb' },
+    { url: 'https://example.hf.space/file=/tmp/mesh_textured.glb', orig_name: 'mesh_textured.glb' },
+    { url: 'https://example.hf.space/file=/tmp/preview.mp4', orig_name: 'preview.mp4' },
+  ];
+  assert.equal(
+    extractGlbUrlFromGradioArray(arr),
+    'https://example.hf.space/file=/tmp/mesh_textured.glb',
+  );
+  assert.equal(extractGlbUrlFromGradioArray([]), null);
+});
+
 

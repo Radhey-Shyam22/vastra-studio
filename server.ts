@@ -5,7 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@gradio/client';
 import { GoogleGenAI } from '@google/genai';
-import { parseDataUrl, isSupportedImageMime, MAX_IMAGE_BYTES } from './src/utils/tryonLogic.ts';
+import {
+  extractGlbUrlFromGradioArray,
+  parseDataUrl,
+  isSupportedImageMime,
+  MAX_IMAGE_BYTES,
+} from './src/utils/tryonLogic.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -219,6 +224,136 @@ function isQuotaOrBusyError(message: string): boolean {
   );
 }
 
+async function fetchBinaryAsDataUrl(
+  url: string,
+  fallbackMime: string,
+  hfToken?: string,
+): Promise<string> {
+  const headers: Record<string, string> = {};
+  if (hfToken) {
+    headers.Authorization = `Bearer ${hfToken}`;
+  }
+  const resp = await fetch(url, { headers });
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch generated 3D model (${resp.status}).`);
+  }
+  const arrayBuf = await resp.arrayBuffer();
+  const base64 = Buffer.from(arrayBuf).toString('base64');
+  return `data:${fallbackMime};base64,${base64}`;
+}
+
+async function runTripoSg3D(params: {
+  imageBlob: Blob;
+  seed: number;
+  hfToken?: string;
+}): Promise<{ glbDataUrl: string; engine: string }> {
+  const connectOptions = params.hfToken ? { token: params.hfToken as `hf_${string}` } : undefined;
+  const client = await Client.connect('VAST-AI/TripoSG', connectOptions);
+  await client.predict('/start_session', {}).catch(() => undefined);
+  const seg = await client.predict('/run_segmentation', { image: params.imageBlob });
+  const segArr = Array.isArray(seg.data) ? seg.data : [];
+  const segmentedInput = segArr[0] || params.imageBlob;
+
+  const mesh = await client.predict('/image_to_3d', {
+    image: segmentedInput,
+    seed: params.seed,
+    num_inference_steps: 28,
+    guidance_scale: 7,
+    simplify: true,
+    target_face_num: 35000,
+  });
+  const meshArr = Array.isArray(mesh.data) ? mesh.data : [];
+  const rawMeshUrl = extractGlbUrlFromGradioArray(meshArr);
+
+  let finalUrl = rawMeshUrl;
+  try {
+    const textured = await client.predict('/run_texture', {
+      image: segmentedInput,
+      mesh_path: meshArr[0] || rawMeshUrl,
+      seed: params.seed,
+    });
+    const texArr = Array.isArray(textured.data) ? textured.data : [];
+    const texturedUrl = extractGlbUrlFromGradioArray(texArr);
+    if (texturedUrl) {
+      finalUrl = texturedUrl;
+    }
+  } catch {
+    // Keep geometry GLB if texture pass fails
+  }
+
+  if (!finalUrl) {
+    throw new Error('TripoSG returned an unexpected empty 3D output.');
+  }
+
+  const glbDataUrl = await fetchBinaryAsDataUrl(finalUrl, 'model/gltf-binary', params.hfToken);
+  return { glbDataUrl, engine: 'TripoSG 3D (Free HF Space)' };
+}
+
+async function runTrellis3D(params: {
+  imageBlob: Blob;
+  seed: number;
+  hfToken?: string;
+}): Promise<{ glbDataUrl: string; engine: string }> {
+  const connectOptions = params.hfToken ? { token: params.hfToken as `hf_${string}` } : undefined;
+  const client = await Client.connect('trellis-community/TRELLIS', connectOptions);
+  await client.predict('/start_session', {});
+  const prep = await client.predict('/preprocess_image', { image: params.imageBlob });
+  const prepArr = Array.isArray(prep.data) ? prep.data : [];
+  const preparedInput = prepArr[0] || params.imageBlob;
+
+  const result = await client.predict('/generate_and_extract_glb', {
+    image: preparedInput,
+    multiimages: [],
+    seed: params.seed,
+    ss_guidance_strength: 7.5,
+    ss_sampling_steps: 12,
+    slat_guidance_strength: 3,
+    slat_sampling_steps: 12,
+    multiimage_algo: 'stochastic',
+    mesh_simplify: 0.95,
+    texture_size: 1024,
+  });
+
+  const dataArr = Array.isArray(result.data) ? result.data : [];
+  const outputUrl = extractGlbUrlFromGradioArray(dataArr);
+  if (!outputUrl) {
+    throw new Error('TRELLIS returned an unexpected empty 3D output.');
+  }
+  const glbDataUrl = await fetchBinaryAsDataUrl(outputUrl, 'model/gltf-binary', params.hfToken);
+  return { glbDataUrl, engine: 'TRELLIS 3D (Free HF Space)' };
+}
+
+async function runHunyuanShape3D(params: {
+  imageBlob: Blob;
+  seed: number;
+  hfToken?: string;
+}): Promise<{ glbDataUrl: string; engine: string }> {
+  const connectOptions = params.hfToken ? { token: params.hfToken as `hf_${string}` } : undefined;
+  const client = await Client.connect('tencent/Hunyuan3D-2.1', connectOptions);
+  const result = await client.predict('/shape_generation', {
+    image: params.imageBlob,
+    mv_image_front: null,
+    mv_image_back: null,
+    mv_image_left: null,
+    mv_image_right: null,
+    steps: 20,
+    guidance_scale: 5,
+    seed: params.seed,
+    octree_resolution: 256,
+    check_box_rembg: true,
+    num_chunks: 8000,
+    randomize_seed: false,
+  });
+
+  const dataArr = Array.isArray(result.data) ? result.data : [];
+  const outputUrl = extractGlbUrlFromGradioArray(dataArr);
+  if (!outputUrl) {
+    throw new Error('Hunyuan3D returned an unexpected empty 3D output.');
+  }
+  const glbDataUrl = await fetchBinaryAsDataUrl(outputUrl, 'model/gltf-binary', params.hfToken);
+  return { glbDataUrl, engine: 'Hunyuan3D-2.1 (Free HF Space)' };
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '16mb' }));
@@ -227,7 +362,7 @@ async function startServer() {
     res.json({
       ok: true,
       hasHfToken: Boolean(process.env.HF_TOKEN && process.env.HF_TOKEN.trim().length > 0),
-      engines: ['yisol/IDM-VTON', 'franciszzj/Leffa'],
+      engines: ['yisol/IDM-VTON', 'franciszzj/Leffa', 'VAST-AI/TripoSG', 'trellis-community/TRELLIS'],
     });
   });
 
@@ -338,6 +473,55 @@ async function startServer() {
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Invalid try-on request.';
+      return res.status(400).json({
+        error: message,
+        code: 'BAD_REQUEST',
+      });
+    }
+  });
+
+  app.post('/api/to3d', async (req, res) => {
+    try {
+      const { image, seed = 42 } = req.body ?? {};
+      const resolved = await resolveImageInput(image, 'try-on result image');
+      const hfToken = process.env.HF_TOKEN?.trim() || undefined;
+      const numericSeed = Number.isFinite(Number(seed)) ? Math.floor(Number(seed)) : 42;
+
+      const runners = [runTrellis3D, runTripoSg3D, runHunyuanShape3D];
+      const errors: string[] = [];
+      let output: { glbDataUrl: string; engine: string } | null = null;
+
+      for (const run of runners) {
+        try {
+          output = await run({
+            imageBlob: resolved.blob,
+            seed: numericSeed,
+            hfToken,
+          });
+          break;
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : String(err));
+        }
+      }
+
+      if (!output) {
+        const combined = errors.join(' | ');
+        const quotaHit = isQuotaOrBusyError(combined);
+        return res.status(quotaHit ? 429 : 502).json({
+          error: quotaHit
+            ? 'Free Hugging Face 3D GPU servers are currently busy or out of anonymous quota.'
+            : '3D model generator is temporarily unavailable. Please try again in a moment.',
+          code: quotaHit ? 'HF_QUOTA_BUSY' : 'UPSTREAM_ERROR',
+          details: errors[0] || 'Unknown error',
+        });
+      }
+
+      return res.json({
+        glbDataUrl: output.glbDataUrl,
+        engine: output.engine,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Invalid 3D generation request.';
       return res.status(400).json({
         error: message,
         code: 'BAD_REQUEST',

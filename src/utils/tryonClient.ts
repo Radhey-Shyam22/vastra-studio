@@ -1,5 +1,6 @@
 import { Client } from '@gradio/client';
 import {
+  extractGlbUrlFromGradioArray,
   isQuotaMessage,
   shouldFallbackToDirectBrowser,
   type TryOnGarmentType,
@@ -17,6 +18,16 @@ export interface TryOnRequestPayload {
 
 export interface TryOnResponsePayload {
   imageUrl: string;
+  engine: string;
+}
+
+export interface To3DRequestPayload {
+  image: string;
+  seed?: number;
+}
+
+export interface To3DResponsePayload {
+  glbDataUrl: string;
   engine: string;
 }
 
@@ -211,6 +222,212 @@ export async function runTryOnRequest(
 
   if (shouldUseBrowserDirect) {
     return await runDirectBrowserTryOn(payload, signal);
+  }
+
+  throw new TryOnClientError(serverErrorMessage, serverErrorCode);
+}
+
+async function fetchGlbAsObjectUrl(url: string, signal?: AbortSignal): Promise<string> {
+  const resp = await fetch(url, { signal });
+  if (!resp.ok) {
+    throw new Error(`Could not download generated 3D model (${resp.status}).`);
+  }
+  const blob = await resp.blob();
+  return URL.createObjectURL(blob);
+}
+
+async function runDirectBrowserTo3D(
+  payload: To3DRequestPayload,
+  signal?: AbortSignal,
+): Promise<To3DResponsePayload> {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const imageBlob = await urlOrDataUrlToBlob(payload.image);
+  const seed = payload.seed ?? 42;
+  const errors: string[] = [];
+
+  const tryTripoSg = async (): Promise<To3DResponsePayload> => {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const client = await Client.connect('VAST-AI/TripoSG');
+    await client.predict('/start_session', {}).catch(() => undefined);
+    const seg = await client.predict('/run_segmentation', { image: imageBlob });
+    const segArr = Array.isArray(seg.data) ? seg.data : [];
+    const segmentedInput = segArr[0] || imageBlob;
+
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const mesh = await client.predict('/image_to_3d', {
+      image: segmentedInput,
+      seed,
+      num_inference_steps: 28,
+      guidance_scale: 7,
+      simplify: true,
+      target_face_num: 35000,
+    });
+    const meshArr = Array.isArray(mesh.data) ? mesh.data : [];
+    let glbUrl = extractGlbUrlFromGradioArray(meshArr);
+
+    try {
+      if (!signal?.aborted) {
+        const tex = await client.predict('/run_texture', {
+          image: segmentedInput,
+          mesh_path: meshArr[0] || glbUrl,
+          seed,
+        });
+        const texUrl = extractGlbUrlFromGradioArray(Array.isArray(tex.data) ? tex.data : []);
+        if (texUrl) glbUrl = texUrl;
+      }
+    } catch {
+      // Fall back to untextured mesh GLB if texture pass fails
+    }
+
+    if (!glbUrl) throw new Error('TripoSG returned an empty 3D model.');
+    return {
+      glbDataUrl: await fetchGlbAsObjectUrl(glbUrl, signal),
+      engine: 'TripoSG 3D (Direct Free HF Space)',
+    };
+  };
+
+  const tryTrellis = async (): Promise<To3DResponsePayload> => {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const client = await Client.connect('trellis-community/TRELLIS');
+    await client.predict('/start_session', {});
+    const prep = await client.predict('/preprocess_image', { image: imageBlob });
+    const prepArr = Array.isArray(prep.data) ? prep.data : [];
+    const prepared = prepArr[0] || imageBlob;
+
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const result = await client.predict('/generate_and_extract_glb', {
+      image: prepared,
+      multiimages: [],
+      seed,
+      ss_guidance_strength: 7.5,
+      ss_sampling_steps: 12,
+      slat_guidance_strength: 3,
+      slat_sampling_steps: 12,
+      multiimage_algo: 'stochastic',
+      mesh_simplify: 0.95,
+      texture_size: 1024,
+    });
+    const glbUrl = extractGlbUrlFromGradioArray(Array.isArray(result.data) ? result.data : []);
+    if (!glbUrl) throw new Error('TRELLIS returned an empty 3D model.');
+    return {
+      glbDataUrl: await fetchGlbAsObjectUrl(glbUrl, signal),
+      engine: 'TRELLIS 3D (Direct Free HF Space)',
+    };
+  };
+
+  const tryHunyuanShape = async (): Promise<To3DResponsePayload> => {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const client = await Client.connect('tencent/Hunyuan3D-2.1');
+    const result = await client.predict('/shape_generation', {
+      image: imageBlob,
+      mv_image_front: null,
+      mv_image_back: null,
+      mv_image_left: null,
+      mv_image_right: null,
+      steps: 20,
+      guidance_scale: 5,
+      seed,
+      octree_resolution: 256,
+      check_box_rembg: true,
+      num_chunks: 8000,
+      randomize_seed: false,
+    });
+    const glbUrl = extractGlbUrlFromGradioArray(Array.isArray(result.data) ? result.data : []);
+    if (!glbUrl) throw new Error('Hunyuan3D returned an empty 3D model.');
+    return {
+      glbDataUrl: await fetchGlbAsObjectUrl(glbUrl, signal),
+      engine: 'Hunyuan3D-2.1 (Direct Free HF Space)',
+    };
+  };
+
+  for (const run of [tryTrellis, tryTripoSg, tryHunyuanShape]) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    try {
+      return await run();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err;
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  const combined = errors.join(' | ');
+  if (isQuotaMessage(combined)) {
+    throw new TryOnClientError(combined, 'HF_QUOTA_BUSY');
+  }
+  throw new TryOnClientError(
+    '3D model generator is temporarily busy. Please try again in a moment.',
+    'UPSTREAM_ERROR',
+  );
+}
+
+export async function runImageTo3dRequest(
+  payload: To3DRequestPayload,
+  signal?: AbortSignal,
+): Promise<To3DResponsePayload> {
+  let shouldUseBrowserDirect = false;
+  let serverErrorMessage = '';
+  let serverErrorCode = '';
+
+  try {
+    const response = await fetch('/api/to3d', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+      body: JSON.stringify(payload),
+    });
+
+    const contentType = response.headers.get('content-type');
+    const rawText = await response.text();
+    let parsed: {
+      glbDataUrl?: string;
+      glbUrl?: string;
+      engine?: string;
+      error?: string;
+      code?: string;
+    } | null = null;
+
+    if (contentType && contentType.toLowerCase().includes('application/json') && rawText) {
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (response.ok && parsed?.glbDataUrl) {
+      return {
+        glbDataUrl: parsed.glbDataUrl,
+        engine: parsed.engine || '3D View',
+      };
+    }
+
+    if (response.ok && parsed?.glbUrl) {
+      return {
+        glbDataUrl: await fetchGlbAsObjectUrl(parsed.glbUrl, signal),
+        engine: parsed.engine || '3D View',
+      };
+    }
+
+    serverErrorMessage = parsed?.error || `Server error (${response.status})`;
+    serverErrorCode = parsed?.code || 'UPSTREAM_ERROR';
+
+    shouldUseBrowserDirect = shouldFallbackToDirectBrowser({
+      status: response.status,
+      contentType,
+      errorCode: parsed?.code,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    shouldUseBrowserDirect = true;
+  }
+
+  if (shouldUseBrowserDirect) {
+    return await runDirectBrowserTo3D(payload, signal);
   }
 
   throw new TryOnClientError(serverErrorMessage, serverErrorCode);

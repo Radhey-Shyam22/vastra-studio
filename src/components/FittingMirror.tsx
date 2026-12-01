@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
+  Box,
   Columns2,
   Download,
   Maximize2,
@@ -16,8 +17,9 @@ import {
 } from '../utils/tryonLogic';
 import type { TranslationCopy } from '../data/translations';
 import { downloadDataUrlAsFormat } from '../utils/imageClient';
+import { Viewer3D } from './Viewer3D';
 
-export type MirrorViewMode = 'split' | 'side-by-side' | 'result';
+export type MirrorViewMode = 'split' | 'side-by-side' | 'result' | '3d';
 
 interface FittingMirrorProps {
   personImage: string | null;
@@ -29,10 +31,19 @@ interface FittingMirrorProps {
   isGenerating: boolean;
   elapsedSeconds: number;
   errorMessage: string | null;
+  viewMode: MirrorViewMode;
+  onViewModeChange: (mode: MirrorViewMode) => void;
+  glbUrl: string | null;
+  engine3d: string | null;
+  isGenerating3d: boolean;
+  elapsed3dSeconds: number;
+  error3d: string | null;
   language: LanguageCode;
   copy: TranslationCopy;
   onRetry: () => void;
   onCancel: () => void;
+  onRequest3D: () => void;
+  onCancel3D: () => void;
 }
 
 export const FittingMirror: React.FC<FittingMirrorProps> = ({
@@ -45,12 +56,20 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
   isGenerating,
   elapsedSeconds,
   errorMessage,
+  viewMode,
+  onViewModeChange,
+  glbUrl,
+  engine3d,
+  isGenerating3d,
+  elapsed3dSeconds,
+  error3d,
   language,
   copy,
   onRetry,
   onCancel,
+  onRequest3D,
+  onCancel3D,
 }) => {
-  const [viewMode, setViewMode] = useState<MirrorViewMode>('split');
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [downloadFormat, setDownloadFormat] = useState<'png' | 'jpg'>('png');
   const [isZoomOpen, setIsZoomOpen] = useState(false);
@@ -82,6 +101,16 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
         ? copy.loadingStage2
         : copy.loadingStage3;
 
+  const activeEngineSubtitle =
+    viewMode === '3d' && engine3d && glbUrl ? engine3d : engineUsed;
+
+  const handleTabSelect = (tabId: MirrorViewMode) => {
+    onViewModeChange(tabId);
+    if (tabId === '3d' && !glbUrl && !isGenerating3d) {
+      onRequest3D();
+    }
+  };
+
   return (
     <section
       aria-labelledby="mirror-heading"
@@ -93,9 +122,9 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
           <h2 id="mirror-heading" className="text-lg font-semibold tracking-tight text-[#111315]">
             {copy.mirrorTitle}
           </h2>
-          {engineUsed && resultImage && (
+          {activeEngineSubtitle && resultImage && (
             <p className="text-xs text-[#525866] mt-0.5">
-              {garmentLabel} <span aria-hidden="true">·</span> {engineUsed}
+              {garmentLabel} <span aria-hidden="true">·</span> {activeEngineSubtitle}
             </p>
           )}
         </div>
@@ -112,6 +141,7 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
                   { id: 'split', label: copy.viewSplit },
                   { id: 'side-by-side', label: copy.viewSideBySide },
                   { id: 'result', label: copy.viewResult },
+                  { id: '3d', label: copy.view3dTab },
                 ] as const
               ).map((tab) => (
                 <button
@@ -119,7 +149,7 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={viewMode === tab.id}
-                  onClick={() => setViewMode(tab.id)}
+                  onClick={() => handleTabSelect(tab.id)}
                   className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === tab.id
                       ? 'bg-white text-[#111315] shadow-xs'
@@ -132,8 +162,23 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
             </div>
           )}
 
-          {resultImage && (
-            <div className="flex items-center gap-1.5">
+          {resultImage && viewMode !== '3d' && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="view-3d-btn"
+                onClick={() => {
+                  onViewModeChange('3d');
+                  if (!glbUrl && !isGenerating3d) {
+                    onRequest3D();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#2B4C7E] bg-[#F2F5FA] border border-[#CBD5E6] rounded-lg hover:bg-[#E7EEF7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Box className="w-3.5 h-3.5" aria-hidden="true" />
+                {copy.view3dBtn}
+              </button>
+
               <label htmlFor="download-format-select" className="sr-only">
                 Download format
               </label>
@@ -333,6 +378,63 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
                     className="w-full h-full object-cover object-top"
                   />
                 </div>
+              </div>
+            )}
+
+            {viewMode === '3d' && (
+              <div>
+                {isGenerating3d ? (
+                  <div
+                    data-testid="mirror-3d-loading"
+                    className="min-h-[520px] rounded-xl bg-[#F8F9FA] border border-[#E2E5E9] flex flex-col items-center justify-center p-8 text-center"
+                  >
+                    <div className="w-12 h-12 rounded-full border-2 border-[#D4D8DF] border-t-[#2B4C7E] animate-spin mb-5" />
+                    <p className="text-base font-semibold text-[#111315]">{copy.loading3dTitle}</p>
+                    <p className="text-xs text-[#525866] mt-1.5 tabular-nums">
+                      {elapsed3dSeconds}s <span aria-hidden="true">·</span> {copy.loading3dHint}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onCancel3D}
+                      className="mt-6 px-4 py-2 text-xs font-medium text-[#525866] bg-white border border-[#D4D8DF] rounded-lg hover:text-[#111315] hover:border-[#111315] transition-colors cursor-pointer"
+                    >
+                      {copy.cancelBtn}
+                    </button>
+                  </div>
+                ) : error3d && !glbUrl ? (
+                  <div
+                    data-testid="mirror-3d-error"
+                    className="min-h-[440px] rounded-xl bg-[#F8F9FA] border border-[#E2E5E9] flex flex-col items-center justify-center p-8 text-center"
+                  >
+                    <div
+                      role="alert"
+                      className="max-w-md w-full p-4 rounded-lg bg-[#FDF3F2] border border-[#F2C6C2] text-[#7D2118] text-sm font-medium"
+                    >
+                      {error3d}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onRequest3D}
+                      className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#111315] rounded-lg hover:bg-[#272A2E] transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      {copy.retryBtn}
+                    </button>
+                  </div>
+                ) : glbUrl ? (
+                  <Viewer3D glbDataUrl={glbUrl} garmentLabel={garmentLabel} copy={copy} />
+                ) : (
+                  <div className="min-h-[440px] rounded-xl bg-[#F8F9FA] border border-[#E2E5E9] flex flex-col items-center justify-center p-8 text-center">
+                    <button
+                      type="button"
+                      onClick={onRequest3D}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#111315] rounded-lg hover:bg-[#272A2E] transition-colors cursor-pointer"
+                    >
+                      <Box className="w-4 h-4" aria-hidden="true" />
+                      {copy.view3dBtn}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

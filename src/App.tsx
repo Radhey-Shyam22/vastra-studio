@@ -10,9 +10,13 @@ import {
 } from './utils/tryonLogic';
 import { PersonUploader } from './components/PersonUploader';
 import { GarmentSelector } from './components/GarmentSelector';
-import { FittingMirror } from './components/FittingMirror';
+import { FittingMirror, type MirrorViewMode } from './components/FittingMirror';
 import { SavedLooksStrip, type SavedLook } from './components/SavedLooksStrip';
-import { runTryOnRequest, TryOnClientError } from './utils/tryonClient';
+import {
+  runImageTo3dRequest,
+  runTryOnRequest,
+  TryOnClientError,
+} from './utils/tryonClient';
 
 const SAVED_LOOKS_STORAGE_KEY = 'vastra_studio_looks_v1';
 
@@ -64,7 +68,17 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedLooks, setSavedLooks] = useState<SavedLook[]>(() => loadSavedLooks());
 
+  // 3D Viewer state
+  const [mirrorViewMode, setMirrorViewMode] = useState<MirrorViewMode>('split');
+  const [glbUrl, setGlbUrl] = useState<string | null>(null);
+  const [engine3d, setEngine3d] = useState<string | null>(null);
+  const [isGenerating3d, setIsGenerating3d] = useState(false);
+  const [elapsed3dSeconds, setElapsed3dSeconds] = useState(0);
+  const [error3d, setError3d] = useState<string | null>(null);
+
   const abortControllerRef = useRef<AbortController | null>(null);
+  const abort3dRef = useRef<AbortController | null>(null);
+  const glbCacheRef = useRef<Map<string, { glbUrl: string; engine: string }>>(new Map());
   const studioRef = useRef<HTMLDivElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
 
@@ -78,6 +92,31 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [isGenerating]);
+
+  useEffect(() => {
+    if (!isGenerating3d) {
+      setElapsed3dSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsed3dSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isGenerating3d]);
+
+  useEffect(() => {
+    const cache = glbCacheRef.current;
+    return () => {
+      abortControllerRef.current?.abort();
+      abort3dRef.current?.abort();
+      for (const entry of cache.values()) {
+        if (entry.glbUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(entry.glbUrl);
+        }
+      }
+      cache.clear();
+    };
+  }, []);
 
   const activeGarmentImage =
     garmentMode === 'wardrobe' ? selectedGarment?.imageUrl ?? null : customGarmentImage;
@@ -114,10 +153,13 @@ export default function App() {
     }
 
     abortControllerRef.current?.abort();
+    abort3dRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setErrorMessage(null);
+    setError3d(null);
+    setIsGenerating3d(false);
     setIsGenerating(true);
 
     if (window.innerWidth < 1024) {
@@ -140,6 +182,10 @@ export default function App() {
 
       setResultImage(payload.imageUrl);
       setEngineUsed(payload.engine || 'Virtual Try-On');
+      setMirrorViewMode('split');
+      const cached = glbCacheRef.current.get(payload.imageUrl);
+      setGlbUrl(cached?.glbUrl ?? null);
+      setEngine3d(cached?.engine ?? null);
 
       if (personImage && activeGarmentImage) {
         const newLook: SavedLook = {
@@ -187,12 +233,80 @@ export default function App() {
     setIsGenerating(false);
   };
 
+  const handleRequest3D = async () => {
+    if (!resultImage) return;
+
+    const cached = glbCacheRef.current.get(resultImage);
+    if (cached) {
+      setGlbUrl(cached.glbUrl);
+      setEngine3d(cached.engine);
+      setError3d(null);
+      setMirrorViewMode('3d');
+      return;
+    }
+
+    abort3dRef.current?.abort();
+    const controller = new AbortController();
+    abort3dRef.current = controller;
+
+    setMirrorViewMode('3d');
+    setError3d(null);
+    setIsGenerating3d(true);
+
+    try {
+      const payload = await runImageTo3dRequest(
+        { image: resultImage, seed: 42 },
+        controller.signal,
+      );
+      glbCacheRef.current.set(resultImage, {
+        glbUrl: payload.glbDataUrl,
+        engine: payload.engine,
+      });
+      setGlbUrl(payload.glbDataUrl);
+      setEngine3d(payload.engine);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      if (err instanceof TryOnClientError && err.code === 'HF_QUOTA_BUSY') {
+        setError3d(
+          language === 'hi'
+            ? 'फ्री 3D GPU सर्वर अभी व्यस्त है। कृपया थोड़ी देर में फिर प्रयास करें।'
+            : 'Free 3D GPU servers are currently busy. Please try again in a minute.',
+        );
+      } else if (err instanceof Error && err.message) {
+        setError3d(err.message);
+      } else {
+        setError3d(
+          language === 'hi'
+            ? '3D मॉडल बनाने में समस्या आई। कृपया फिर से कोशिश करें।'
+            : 'Could not generate 3D model right now. Please try again.',
+        );
+      }
+    } finally {
+      setIsGenerating3d(false);
+    }
+  };
+
+  const handleCancel3D = () => {
+    abort3dRef.current?.abort();
+    setIsGenerating3d(false);
+    setMirrorViewMode('split');
+  };
+
   const handleOpenSavedLook = (look: SavedLook) => {
+    abort3dRef.current?.abort();
+    setIsGenerating3d(false);
+    setError3d(null);
     setPersonImage(look.personImage);
     setPersonLabel(look.personLabel);
     setResultImage(look.resultImage);
     setEngineUsed(look.engineUsed);
     setErrorMessage(null);
+    setMirrorViewMode('split');
+    const cached = glbCacheRef.current.get(look.resultImage);
+    setGlbUrl(cached?.glbUrl ?? null);
+    setEngine3d(cached?.engine ?? null);
     studioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -441,10 +555,19 @@ export default function App() {
               isGenerating={isGenerating}
               elapsedSeconds={elapsedSeconds}
               errorMessage={errorMessage}
+              viewMode={mirrorViewMode}
+              onViewModeChange={setMirrorViewMode}
+              glbUrl={glbUrl}
+              engine3d={engine3d}
+              isGenerating3d={isGenerating3d}
+              elapsed3dSeconds={elapsed3dSeconds}
+              error3d={error3d}
               language={language}
               copy={copy}
               onRetry={() => void handleGenerateTryOn()}
               onCancel={handleCancel}
+              onRequest3D={() => void handleRequest3D()}
+              onCancel3D={handleCancel3D}
             />
           </div>
         </div>

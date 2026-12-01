@@ -10,6 +10,6 @@ export default function handler(_req: IncomingMessage, res: VercelResponse) {
     ok: true,
     runtime: 'vercel-serverless',
     hasHfToken: Boolean(process.env.HF_TOKEN && process.env.HF_TOKEN.trim().length > 0),
-    engines: ['yisol/IDM-VTON', 'franciszzj/Leffa'],
+    engines: ['yisol/IDM-VTON', 'franciszzj/Leffa', 'VAST-AI/TripoSG', 'trellis-community/TRELLIS'],
   });
 }
