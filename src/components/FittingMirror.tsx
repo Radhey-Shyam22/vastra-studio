@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Box,
   Columns2,
+  Crop,
   Download,
   Maximize2,
   MoveHorizontal,
@@ -18,6 +19,7 @@ import {
 import type { TranslationCopy } from '../data/translations';
 import { downloadDataUrlAsFormat } from '../utils/imageClient';
 import { Viewer3D } from './Viewer3D';
+import { ExportStudioModal } from './ExportStudioModal';
 
 export type MirrorViewMode = 'split' | 'side-by-side' | 'result' | '3d';
 
@@ -73,6 +75,7 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [downloadFormat, setDownloadFormat] = useState<'png' | 'jpg'>('png');
   const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -117,24 +120,24 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
       className="bg-white border border-[#E2E5E9] rounded-xl p-5 flex flex-col"
     >
       {/* Mirror Toolbar */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-[#ECEEF1]">
-        <div>
-          <h2 id="mirror-heading" className="text-lg font-semibold tracking-tight text-[#111315]">
-            {copy.mirrorTitle}
-          </h2>
-          {activeEngineSubtitle && resultImage && (
-            <p className="text-xs text-[#525866] mt-0.5">
-              {garmentLabel} <span aria-hidden="true">·</span> {activeEngineSubtitle}
-            </p>
-          )}
-        </div>
+      <div className="flex flex-col gap-3 pb-4 border-b border-[#ECEEF1]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h2 id="mirror-heading" className="text-lg font-semibold tracking-tight text-[#111315] whitespace-nowrap">
+              {copy.mirrorTitle}
+            </h2>
+            {activeEngineSubtitle && resultImage && (
+              <p className="text-xs text-[#525866] mt-0.5 truncate">
+                {garmentLabel} <span aria-hidden="true">·</span> {activeEngineSubtitle}
+              </p>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
           {resultImage && (
             <div
               role="tablist"
               aria-label="Comparison view mode"
-              className="inline-flex items-center p-1 bg-[#F1F3F5] rounded-lg"
+              className="inline-flex flex-wrap items-center p-1 bg-[#F1F3F5] rounded-lg w-fit"
             >
               {(
                 [
@@ -161,23 +164,26 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
               ))}
             </div>
           )}
+        </div>
 
-          {resultImage && viewMode !== '3d' && (
+        {resultImage && viewMode !== '3d' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <button
+              type="button"
+              data-testid="view-3d-btn"
+              onClick={() => {
+                onViewModeChange('3d');
+                if (!glbUrl && !isGenerating3d) {
+                  onRequest3D();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#2B4C7E] bg-[#F2F5FA] border border-[#CBD5E6] rounded-lg hover:bg-[#E7EEF7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Box className="w-3.5 h-3.5" aria-hidden="true" />
+              {copy.view3dBtn}
+            </button>
+
             <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                data-testid="view-3d-btn"
-                onClick={() => {
-                  onViewModeChange('3d');
-                  if (!glbUrl && !isGenerating3d) {
-                    onRequest3D();
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#2B4C7E] bg-[#F2F5FA] border border-[#CBD5E6] rounded-lg hover:bg-[#E7EEF7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Box className="w-3.5 h-3.5" aria-hidden="true" />
-                {copy.view3dBtn}
-              </button>
 
               <label htmlFor="download-format-select" className="sr-only">
                 Download format
@@ -191,6 +197,16 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
                 <option value="png">PNG</option>
                 <option value="jpg">JPG</option>
               </select>
+
+              <button
+                type="button"
+                data-testid="open-export-btn"
+                onClick={() => setIsExportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#111315] bg-[#F8F9FA] border border-[#D4D8DF] rounded-lg hover:bg-[#ECEEF1] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Crop className="w-3.5 h-3.5" aria-hidden="true" />
+                {copy.exportCropBtn}
+              </button>
 
               <button
                 type="button"
@@ -211,8 +227,8 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
                 {copy.downloadBtn}
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Stage Content */}
@@ -514,6 +530,17 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    setIsZoomOpen(false);
+                    setIsExportOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#111315] bg-[#F8F9FA] border border-[#D4D8DF] rounded-lg hover:bg-[#ECEEF1] cursor-pointer"
+                >
+                  <Crop className="w-3.5 h-3.5" aria-hidden="true" />
+                  {copy.exportCropBtn}
+                </button>
+                <button
+                  type="button"
                   onClick={() => void handleDownload()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#111315] rounded-lg hover:bg-[#272A2E] cursor-pointer"
                 >
@@ -541,6 +568,14 @@ export const FittingMirror: React.FC<FittingMirrorProps> = ({
           </div>
         </div>
       )}
+
+      <ExportStudioModal
+        open={isExportOpen && Boolean(resultImage)}
+        imageUrl={resultImage || ''}
+        garmentLabel={garmentLabel}
+        copy={copy}
+        onClose={() => setIsExportOpen(false)}
+      />
     </section>
   );
 };

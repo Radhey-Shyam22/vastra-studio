@@ -19,10 +19,13 @@ export interface TranslationCopy {
   tabCustomGarment: string;
   searchPlaceholder: string;
   catAll: string;
+  catEthnic: string;
   catJackets: string;
   catShirts: string;
   catHoodies: string;
   catTops: string;
+  catDresses: string;
+  catBottoms: string;
   uploadGarmentLabel: string;
   uploadGarmentHint: string;
   garmentTypeLabel: string;
@@ -101,6 +104,25 @@ export interface TranslationCopy {
   fitMeasLength: string;
   fitTipsHeading: string;
   fitEmptyHint: string;
+  takePhotoBtn: string;
+  captureGarmentBtn: string;
+  cameraModalPersonTitle: string;
+  cameraModalGarmentTitle: string;
+  cameraFlipBtn: string;
+  cameraCaptureBtn: string;
+  cameraUsePhotoBtn: string;
+  cameraRetakeBtn: string;
+  cameraPermissionHint: string;
+  exportCropBtn: string;
+  exportModalTitle: string;
+  exportCropPresetLabel: string;
+  exportZoomLabel: string;
+  exportUpscaleLabel: string;
+  exportUpscaleHint: string;
+  exportFormatLabel: string;
+  exportOutputSizeLabel: string;
+  exportDownloadBtn: string;
+  exportResetBtn: string;
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
@@ -122,12 +144,15 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     step2Title: '02. Select or Upload Clothing',
     tabWardrobe: 'Studio Wardrobe',
     tabCustomGarment: 'Upload Your Garment',
-    searchPlaceholder: 'Search jackets, shirts, hoodies...',
+    searchPlaceholder: 'Search kurtas, jackets, dresses...',
     catAll: 'All',
+    catEthnic: 'Ethnic',
     catJackets: 'Jackets',
     catShirts: 'Shirts',
     catHoodies: 'Hoodies',
     catTops: 'Tops',
+    catDresses: 'Dresses',
+    catBottoms: 'Bottoms',
     uploadGarmentLabel: 'Upload Any Garment Photo',
     uploadGarmentHint: 'Flat-lay or clean front product photo works best',
     garmentTypeLabel: 'Garment Fit Area',
@@ -211,6 +236,25 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     fitTipsHeading: 'Tailoring & Styling Notes',
     fitEmptyHint:
       'Add optional height/weight or run directly from your photo to analyze shoulder alignment, torso proportions, and get an exact size recommendation.',
+    takePhotoBtn: 'Use Camera',
+    captureGarmentBtn: 'Scan with Camera',
+    cameraModalPersonTitle: 'Capture Your Portrait',
+    cameraModalGarmentTitle: 'Capture Garment Photo',
+    cameraFlipBtn: 'Flip Camera',
+    cameraCaptureBtn: 'Capture',
+    cameraUsePhotoBtn: 'Use This Photo',
+    cameraRetakeBtn: 'Retake',
+    cameraPermissionHint: 'Allow camera access in your browser, or upload a photo file instead.',
+    exportCropBtn: 'HD & Crop',
+    exportModalTitle: 'HD Upscale & Quick Crop',
+    exportCropPresetLabel: 'Aspect Ratio',
+    exportZoomLabel: 'Zoom',
+    exportUpscaleLabel: 'HD 2× Upscale & Sharpen',
+    exportUpscaleHint: 'Enhances crispness and doubles resolution right in your browser',
+    exportFormatLabel: 'Format',
+    exportOutputSizeLabel: 'Output Resolution',
+    exportDownloadBtn: 'Download Final Image',
+    exportResetBtn: 'Reset Crop',
   },
   hi: {
     navStudio: 'स्टूडियो',
@@ -230,12 +274,15 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     step2Title: '02. कपड़ा चुनें या अपलोड करें',
     tabWardrobe: 'स्टूडियो वॉर्डरोब',
     tabCustomGarment: 'अपना कपड़ा अपलोड करें',
-    searchPlaceholder: 'जैकेट, शर्ट, हुडी खोजें...',
+    searchPlaceholder: 'कुर्ता, जैकेट, ड्रेस खोजें...',
     catAll: 'सभी',
+    catEthnic: 'एथनिक',
     catJackets: 'जैकेट',
     catShirts: 'शर्ट',
     catHoodies: 'हुडी',
     catTops: 'टॉप्स',
+    catDresses: 'ड्रेस',
+    catBottoms: 'पैंट',
     uploadGarmentLabel: 'अपने कपड़े की फ़ोटो अपलोड करें',
     uploadGarmentHint: 'सीधी और साफ़ बैकग्राउंड वाली कपड़े की फ़ोटो सबसे अच्छा रिज़ल्ट देती है',
     garmentTypeLabel: 'कपड़े का प्रकार',
@@ -317,5 +364,24 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     fitTipsHeading: 'टेलरिंग और स्टाइलिंग सुझाव',
     fitEmptyHint:
       'चाहें तो ऊँचाई और वज़न डालें या सीधे फ़ोटो से कंधे, कमर और कपड़े के कट के हिसाब से सही साइज़ जानें।',
+    takePhotoBtn: 'कैमरा से लें',
+    captureGarmentBtn: 'कैमरा से कपड़ा लें',
+    cameraModalPersonTitle: 'कैमरे से अपनी फ़ोटो लें',
+    cameraModalGarmentTitle: 'कपड़े की फ़ोटो लें',
+    cameraFlipBtn: 'कैमरा बदलें',
+    cameraCaptureBtn: 'फ़ोटो खींचें',
+    cameraUsePhotoBtn: 'यह फ़ोटो चुनें',
+    cameraRetakeBtn: 'दोबारा लें',
+    cameraPermissionHint: 'कृपया ब्राउज़र में कैमरा अनुमति दें, या फ़ाइल अपलोड का उपयोग करें।',
+    exportCropBtn: 'HD और क्रॉप',
+    exportModalTitle: 'HD अपस्केल और क्रॉप',
+    exportCropPresetLabel: 'आकार (Aspect Ratio)',
+    exportZoomLabel: 'ज़ूम',
+    exportUpscaleLabel: 'HD 2× अपस्केल और शार्पन',
+    exportUpscaleHint: 'आपके ब्राउज़र में ही इमेज की क्वालिटी दोगुनी और साफ़ करता है',
+    exportFormatLabel: 'फ़ॉर्मेट',
+    exportOutputSizeLabel: 'फ़ाइनल रिज़ॉल्यूशन',
+    exportDownloadBtn: 'HD फ़ोटो डाउनलोड करें',
+    exportResetBtn: 'क्रॉप रीसेट',
   },
 };

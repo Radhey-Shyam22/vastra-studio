@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vastrastudio.vercel.app/sitemap.xml

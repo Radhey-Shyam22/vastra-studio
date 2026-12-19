@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Upload, X, User } from 'lucide-react';
+import { Camera, Upload, X, User } from 'lucide-react';
 import type { LanguageCode, SampleModel } from '../utils/tryonLogic';
 import type { TranslationCopy } from '../data/translations';
 import { fileToResizedDataUrl } from '../utils/imageClient';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 interface PersonUploaderProps {
   personImage: string | null;
@@ -27,6 +28,7 @@ export const PersonUploader: React.FC<PersonUploaderProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
@@ -100,18 +102,30 @@ export const PersonUploader: React.FC<PersonUploaderProps> = ({
             <p className="text-xs text-[#525866] mt-0.5 mb-3">
               {language === 'hi' ? 'ट्राई-ऑन के लिए तैयार' : 'Ready for virtual fitting'}
             </p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#111315] bg-white border border-[#D4D8DF] rounded-lg hover:bg-[#F1F3F5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              {copy.changePhotoBtn}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#111315] bg-white border border-[#D4D8DF] rounded-lg hover:bg-[#F1F3F5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                {copy.changePhotoBtn}
+              </button>
+              <button
+                type="button"
+                data-testid="person-camera-btn"
+                onClick={() => setIsCameraOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#111315] bg-white border border-[#D4D8DF] rounded-lg hover:bg-[#F1F3F5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                {copy.takePhotoBtn}
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        <label
+        <div className="space-y-2.5">
+          <label
           htmlFor="person-photo-input"
           onDragOver={(e) => {
             e.preventDefault();
@@ -139,6 +153,16 @@ export const PersonUploader: React.FC<PersonUploaderProps> = ({
               : 'Drag and drop a portrait, or click to browse'}
           </span>
         </label>
+          <button
+            type="button"
+            data-testid="person-camera-btn"
+            onClick={() => setIsCameraOpen(true)}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#111315] bg-white border border-[#D4D8DF] rounded-lg hover:bg-[#F1F3F5] transition-colors cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+            {copy.takePhotoBtn}
+          </button>
+        </div>
       )}
 
       <div className="mt-4 pt-4 border-t border-[#ECEEF1]">
@@ -183,6 +207,14 @@ export const PersonUploader: React.FC<PersonUploaderProps> = ({
           })}
         </div>
       </div>
+
+      <CameraCaptureModal
+        open={isCameraOpen}
+        mode="person"
+        copy={copy}
+        onClose={() => setIsCameraOpen(false)}
+        onCapture={(dataUrl, label) => onSelectPerson(dataUrl, label)}
+      />
     </section>
   );
 };

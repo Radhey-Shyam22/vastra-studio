@@ -1,4 +1,12 @@
-export type GarmentCategory = 'all' | 'jackets' | 'shirts' | 'hoodies' | 'tops';
+export type GarmentCategory =
+  | 'all'
+  | 'ethnic'
+  | 'jackets'
+  | 'shirts'
+  | 'hoodies'
+  | 'tops'
+  | 'dresses'
+  | 'bottoms';
 
 export type TryOnGarmentType = 'upper_body' | 'lower_body' | 'dresses';
 
