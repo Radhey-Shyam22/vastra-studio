@@ -75,6 +75,32 @@ export interface TranslationCopy {
   guide3Title: string;
   guide3Body: string;
   footerNote: string;
+  fitAdvisorTitle: string;
+  fitAnalyzeBtn: string;
+  fitReanalyzeBtn: string;
+  fitAnalyzingBtn: string;
+  fitHeightLabel: string;
+  fitWeightLabel: string;
+  fitPreferenceLabel: string;
+  fitPrefSlim: string;
+  fitPrefRegular: string;
+  fitPrefRelaxed: string;
+  fitLoadingTitle: string;
+  fitLoadingSubtitle: string;
+  fitRecommendedLabel: string;
+  fitAlternativePrefix: string;
+  fitProportionsHeading: string;
+  fitBuildLabel: string;
+  fitShoulderHipLabel: string;
+  fitTorsoLegLabel: string;
+  fitZonesHeading: string;
+  fitMeasurementsHeading: string;
+  fitMeasShoulder: string;
+  fitMeasChest: string;
+  fitMeasWaist: string;
+  fitMeasLength: string;
+  fitTipsHeading: string;
+  fitEmptyHint: string;
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
@@ -158,6 +184,33 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     guide3Body:
       'Drag the before-and-after mirror slider to check the fit and download your new look in PNG or JPG for free.',
     footerNote: '100% Free Virtual Try-On · Photos are processed transiently and saved only in your browser.',
+    fitAdvisorTitle: 'AI Size & Fit Advisor',
+    fitAnalyzeBtn: 'Analyze Proportions & Size',
+    fitReanalyzeBtn: 'Re-analyze Fit',
+    fitAnalyzingBtn: 'Analyzing Fit...',
+    fitHeightLabel: 'Height (cm, optional)',
+    fitWeightLabel: 'Weight (kg, optional)',
+    fitPreferenceLabel: 'Fit Preference',
+    fitPrefSlim: 'Slim',
+    fitPrefRegular: 'Regular',
+    fitPrefRelaxed: 'Relaxed',
+    fitLoadingTitle: 'Evaluating body proportions and garment cut',
+    fitLoadingSubtitle: 'Checking shoulder line, torso balance, and fabric drape',
+    fitRecommendedLabel: 'Recommended Size',
+    fitAlternativePrefix: 'Alternative',
+    fitProportionsHeading: 'Body Proportions',
+    fitBuildLabel: 'Frame & Build',
+    fitShoulderHipLabel: 'Shoulder-Hip Line',
+    fitTorsoLegLabel: 'Torso / Leg Ratio',
+    fitZonesHeading: 'Zone-by-Zone Garment Fit',
+    fitMeasurementsHeading: 'Estimated Fit Measurements',
+    fitMeasShoulder: 'Shoulders',
+    fitMeasChest: 'Chest / Bust',
+    fitMeasWaist: 'Waist',
+    fitMeasLength: 'Length',
+    fitTipsHeading: 'Tailoring & Styling Notes',
+    fitEmptyHint:
+      'Add optional height/weight or run directly from your photo to analyze shoulder alignment, torso proportions, and get an exact size recommendation.',
   },
   hi: {
     navStudio: 'स्टूडियो',
@@ -234,7 +287,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationCopy> = {
     guide2Title: '02. वॉर्डरोब या खुद का कपड़ा',
     guide2Body: 'दिए गए कपड़ों में से चुनें या अपनी पसंद की शर्ट, जैकेट, कुर्ता या ड्रेस अपलोड करें।',
     guide3Title: '03. तुलना करें और डाउनलोड करें',
-    guide3Body: 'स्लाइडर से पहले और बाद का फ़र्क देखें और अपनी फ़ोटो PNG या JPG में मुफ्त डाउनलोड करें।',
+    guide3Body:
+      'स्लाइडर से पहले और बाद का फ़र्क देखें और अपनी फ़ोटो PNG या JPG में मुफ्त डाउनलोड कर सकते हैं।',
     footerNote: '100% फ्री वर्चुअल ट्राई-ऑन · आपकी फ़ोटो हमारे सर्वर पर सेव नहीं होती है।',
+    fitAdvisorTitle: 'AI साइज़ और फ़िट सलाहकार',
+    fitAnalyzeBtn: 'फ़िट और साइज़ जांचें',
+    fitReanalyzeBtn: 'फिर से जांचें',
+    fitAnalyzingBtn: 'जांच हो रही है...',
+    fitHeightLabel: 'ऊँचाई (cm, वैकल्पिक)',
+    fitWeightLabel: 'वज़न (kg, वैकल्पिक)',
+    fitPreferenceLabel: 'पसंदीदा फ़िटिंग',
+    fitPrefSlim: 'स्लिम',
+    fitPrefRegular: 'रेगुलर',
+    fitPrefRelaxed: 'लूज़ / आरामदायक',
+    fitLoadingTitle: 'शरीर के अनुपात और कपड़े के कट की जांच हो रही है',
+    fitLoadingSubtitle: 'कंधे की चौड़ाई, कमर और लंबाई का विश्लेषण',
+    fitRecommendedLabel: 'सुझाया गया साइज़',
+    fitAlternativePrefix: 'विकल्प',
+    fitProportionsHeading: 'शरीर के अनुपात का विश्लेषण',
+    fitBuildLabel: 'फ़्रेम और बनावट',
+    fitShoulderHipLabel: 'कंधे व कमर संतुलन',
+    fitTorsoLegLabel: 'धड़ और लंबाई अनुपात',
+    fitZonesHeading: 'हर हिस्से की फ़िटिंग',
+    fitMeasurementsHeading: 'अनुमानित माप (cm)',
+    fitMeasShoulder: 'कंधे',
+    fitMeasChest: 'चेस्ट / बस्ट',
+    fitMeasWaist: 'कमर',
+    fitMeasLength: 'लंबाई',
+    fitTipsHeading: 'टेलरिंग और स्टाइलिंग सुझाव',
+    fitEmptyHint:
+      'चाहें तो ऊँचाई और वज़न डालें या सीधे फ़ोटो से कंधे, कमर और कपड़े के कट के हिसाब से सही साइज़ जानें।',
   },
 };

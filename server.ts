@@ -10,7 +10,20 @@ import {
   parseDataUrl,
   isSupportedImageMime,
   MAX_IMAGE_BYTES,
+  type LanguageCode,
+  type TryOnGarmentType,
 } from './src/utils/tryonLogic.ts';
+import {
+  buildFitAdvisorPrompt,
+  classifyGeminiApiError,
+  extractFitAdvisorJsonText,
+  FIT_ADVISOR_JSON_SCHEMA,
+  FIT_ADVISOR_SYSTEM_INSTRUCTION,
+  normalizeFitAdvisorReport,
+  parseFitAdvisorJsonOutput,
+  validateFitAdvisorRequest,
+  type FitPreference,
+} from './src/utils/fitAdvisorLogic.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,10 +57,12 @@ async function resolveImageInput(input: string, label: string): Promise<Resolved
       throw new Error(`${label} exceeds the 10 MB limit.`);
     }
     const buf = Buffer.from(parsed.base64, 'base64');
+    const normalizedMime =
+      parsed.mimeType.toLowerCase() === 'image/jpg' ? 'image/jpeg' : parsed.mimeType.toLowerCase();
     return {
-      blob: new Blob([buf], { type: parsed.mimeType }),
+      blob: new Blob([buf], { type: normalizedMime }),
       base64: parsed.base64,
-      mimeType: parsed.mimeType,
+      mimeType: normalizedMime,
     };
   }
 
@@ -362,6 +377,11 @@ async function startServer() {
     res.json({
       ok: true,
       hasHfToken: Boolean(process.env.HF_TOKEN && process.env.HF_TOKEN.trim().length > 0),
+      hasGeminiKey: Boolean(
+        process.env.GEMINI_API_KEY &&
+          process.env.GEMINI_API_KEY.trim().length > 0 &&
+          process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY',
+      ),
       engines: ['yisol/IDM-VTON', 'franciszzj/Leffa', 'VAST-AI/TripoSG', 'trellis-community/TRELLIS'],
     });
   });
@@ -476,6 +496,128 @@ async function startServer() {
       return res.status(400).json({
         error: message,
         code: 'BAD_REQUEST',
+      });
+    }
+  });
+
+  app.post('/api/fit-advisor', async (req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured. Please add GEMINI_API_KEY in Settings > Secrets.',
+        code: 'MISSING_API_KEY',
+      });
+    }
+
+    try {
+      const {
+        personImage,
+        garmentImage,
+        garmentLabel = 'Outfit',
+        garmentDescription = '',
+        garmentType = 'upper_body',
+        fitPreference = 'regular',
+        heightCm,
+        weightKg,
+        language = 'en',
+      } = req.body ?? {};
+
+      const lang: LanguageCode = language === 'hi' ? 'hi' : 'en';
+      const validation = validateFitAdvisorRequest({
+        personImage: typeof personImage === 'string' ? personImage : '',
+        garmentImage: typeof garmentImage === 'string' ? garmentImage : '',
+        heightCm,
+        weightKg,
+        fitPreference: typeof fitPreference === 'string' ? fitPreference : 'regular',
+      });
+      if (!validation.valid) {
+        return res.status(400).json({
+          error: lang === 'hi' ? validation.errorHi || validation.errorEn : validation.errorEn,
+          code: 'BAD_REQUEST',
+        });
+      }
+
+      const [resolvedPerson, resolvedGarment] = await Promise.all([
+        resolveImageInput(String(personImage), 'person photo'),
+        resolveImageInput(String(garmentImage), 'garment image'),
+      ]);
+
+      const validGarmentType: TryOnGarmentType =
+        garmentType === 'lower_body' || garmentType === 'dresses' ? garmentType : 'upper_body';
+      const validPref: FitPreference =
+        fitPreference === 'slim' || fitPreference === 'relaxed' ? fitPreference : 'regular';
+
+      const promptText = buildFitAdvisorPrompt({
+        garmentLabel: typeof garmentLabel === 'string' ? garmentLabel.slice(0, 120) : 'Outfit',
+        garmentDescription:
+          typeof garmentDescription === 'string' ? garmentDescription.slice(0, 200) : '',
+        garmentType: validGarmentType,
+        fitPreference: validPref,
+        heightCm:
+          heightCm !== undefined && heightCm !== null && heightCm !== '' ? Number(heightCm) : null,
+        weightKg:
+          weightKg !== undefined && weightKg !== null && weightKg !== '' ? Number(weightKg) : null,
+        language: lang,
+      });
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+
+      const interaction = await ai.interactions.create(
+        {
+          model: 'gemini-4-hydrogen',
+          store: false,
+          system_instruction: FIT_ADVISOR_SYSTEM_INSTRUCTION,
+          input: [
+            {
+              type: 'image',
+              mime_type: resolvedPerson.mimeType,
+              data: resolvedPerson.base64,
+            },
+            {
+              type: 'image',
+              mime_type: resolvedGarment.mimeType,
+              data: resolvedGarment.base64,
+            },
+            {
+              type: 'text',
+              text: promptText,
+            },
+          ],
+          generation_config: {
+            thinking_level: 'low',
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: FIT_ADVISOR_JSON_SCHEMA,
+          },
+        },
+        { maxRetries: 0, timeout: 45000 },
+      );
+
+      const rawOutput = extractFitAdvisorJsonText(interaction);
+      if (!rawOutput) {
+        return res.status(502).json({
+          error: 'Fit advisor returned an empty analysis. Please try again.',
+          code: 'EMPTY_RESPONSE',
+        });
+      }
+
+      const parsedJson = parseFitAdvisorJsonOutput(rawOutput);
+      const report = normalizeFitAdvisorReport(parsedJson, lang);
+
+      return res.json({
+        report,
+        model: 'Gemini 4 Flash',
+      });
+    } catch (err) {
+      const classified = classifyGeminiApiError(err);
+      return res.status(classified.status).json({
+        error: classified.message,
+        code: classified.code,
       });
     }
   });

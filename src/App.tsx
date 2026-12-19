@@ -11,12 +11,19 @@ import {
 import { PersonUploader } from './components/PersonUploader';
 import { GarmentSelector } from './components/GarmentSelector';
 import { FittingMirror, type MirrorViewMode } from './components/FittingMirror';
+import { FitAdvisorPanel } from './components/FitAdvisorPanel';
 import { SavedLooksStrip, type SavedLook } from './components/SavedLooksStrip';
 import {
   runImageTo3dRequest,
   runTryOnRequest,
   TryOnClientError,
 } from './utils/tryonClient';
+import { runFitAdvisorRequest } from './utils/fitAdvisorClient';
+import {
+  validateFitAdvisorRequest,
+  type FitAdvisorReport,
+  type FitPreference,
+} from './utils/fitAdvisorLogic';
 
 const SAVED_LOOKS_STORAGE_KEY = 'vastra_studio_looks_v1';
 
@@ -76,9 +83,19 @@ export default function App() {
   const [elapsed3dSeconds, setElapsed3dSeconds] = useState(0);
   const [error3d, setError3d] = useState<string | null>(null);
 
+  // AI Size & Fit Advisor state
+  const [advisorHeightCm, setAdvisorHeightCm] = useState<string>('');
+  const [advisorWeightKg, setAdvisorWeightKg] = useState<string>('');
+  const [advisorFitPref, setAdvisorFitPref] = useState<FitPreference>('regular');
+  const [isAnalyzingFit, setIsAnalyzingFit] = useState(false);
+  const [fitError, setFitError] = useState<string | null>(null);
+  const [fitReport, setFitReport] = useState<FitAdvisorReport | null>(null);
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const abort3dRef = useRef<AbortController | null>(null);
+  const abortFitRef = useRef<AbortController | null>(null);
   const glbCacheRef = useRef<Map<string, { glbUrl: string; engine: string }>>(new Map());
+  const fitCacheRef = useRef<Map<string, FitAdvisorReport>>(new Map());
   const studioRef = useRef<HTMLDivElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
 
@@ -109,6 +126,7 @@ export default function App() {
     return () => {
       abortControllerRef.current?.abort();
       abort3dRef.current?.abort();
+      abortFitRef.current?.abort();
       for (const entry of cache.values()) {
         if (entry.glbUrl.startsWith('blob:')) {
           URL.revokeObjectURL(entry.glbUrl);
@@ -137,6 +155,84 @@ export default function App() {
 
   const activeGarmentType: TryOnGarmentType =
     garmentMode === 'wardrobe' ? selectedGarment?.garmentType ?? 'upper_body' : customGarmentType;
+
+  const fitCacheKey =
+    personImage && activeGarmentImage
+      ? `${personImage.slice(0, 96)}|${personImage.length}|${activeGarmentImage.slice(0, 96)}|${activeGarmentImage.length}|${advisorFitPref}|${advisorHeightCm.trim()}|${advisorWeightKg.trim()}|${language}`
+      : '';
+
+  useEffect(() => {
+    setFitError(null);
+    if (!fitCacheKey) {
+      setFitReport(null);
+      return;
+    }
+    setFitReport(fitCacheRef.current.get(fitCacheKey) ?? null);
+  }, [fitCacheKey]);
+
+  const handleAnalyzeFit = async () => {
+    const validation = validateFitAdvisorRequest({
+      personImage,
+      garmentImage: activeGarmentImage,
+      heightCm: advisorHeightCm,
+      weightKg: advisorWeightKg,
+      fitPreference: advisorFitPref,
+    });
+    if (!validation.valid) {
+      setFitError(
+        language === 'hi'
+          ? validation.errorHi || validation.errorEn || 'Invalid measurements'
+          : validation.errorEn || 'Invalid measurements',
+      );
+      return;
+    }
+
+    abortFitRef.current?.abort();
+    const controller = new AbortController();
+    abortFitRef.current = controller;
+
+    setFitError(null);
+    setIsAnalyzingFit(true);
+
+    try {
+      const result = await runFitAdvisorRequest(
+        {
+          personImage: personImage!,
+          garmentImage: activeGarmentImage!,
+          garmentLabel: activeGarmentLabel,
+          garmentDescription: activeGarmentDescription,
+          garmentType: activeGarmentType,
+          fitPreference: advisorFitPref,
+          heightCm: advisorHeightCm.trim() ? Number(advisorHeightCm) : null,
+          weightKg: advisorWeightKg.trim() ? Number(advisorWeightKg) : null,
+          language,
+        },
+        controller.signal,
+      );
+      if (fitCacheKey) {
+        fitCacheRef.current.set(fitCacheKey, result.report);
+      }
+      setFitReport(result.report);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      setFitError(
+        err instanceof Error && err.message
+          ? err.message
+          : language === 'hi'
+            ? 'साइज़ विश्लेषण पूरा नहीं हो सका।'
+            : 'Could not complete fit analysis right now.',
+      );
+    } finally {
+      setIsAnalyzingFit(false);
+    }
+  };
+
+  const handleCancelFitAnalysis = () => {
+    abortFitRef.current?.abort();
+    setIsAnalyzingFit(false);
+  };
 
   const handleGenerateTryOn = async () => {
     const validation = validateTryOnInput({
@@ -543,8 +639,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Column: Live Fitting Mirror */}
-          <div ref={mirrorRef} className="lg:col-span-7 lg:sticky lg:top-6">
+          {/* Right Column: Live Fitting Mirror + AI Size & Fit Advisor */}
+          <div ref={mirrorRef} className="lg:col-span-7 space-y-5">
             <FittingMirror
               personImage={personImage}
               personLabel={personLabel}
@@ -568,6 +664,26 @@ export default function App() {
               onCancel={handleCancel}
               onRequest3D={() => void handleRequest3D()}
               onCancel3D={handleCancel3D}
+            />
+
+            <FitAdvisorPanel
+              personImage={personImage}
+              personLabel={personLabel}
+              garmentImage={activeGarmentImage}
+              garmentLabel={activeGarmentLabel}
+              heightCm={advisorHeightCm}
+              weightKg={advisorWeightKg}
+              fitPreference={advisorFitPref}
+              isAnalyzing={isAnalyzingFit}
+              errorMessage={fitError}
+              report={fitReport}
+              language={language}
+              copy={copy}
+              onHeightChange={setAdvisorHeightCm}
+              onWeightChange={setAdvisorWeightKg}
+              onFitPreferenceChange={setAdvisorFitPref}
+              onAnalyze={() => void handleAnalyzeFit()}
+              onCancel={handleCancelFitAnalysis}
             />
           </div>
         </div>
